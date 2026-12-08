@@ -34,17 +34,23 @@
         <div class="mc-customer-workspace">
             <aside class="mc-customer-sidebar" aria-label="Customer details">
                 <section class="mc-customer-identity">
-                    <div class="mc-customer-avatar" aria-hidden="true">{{ $customerInitial }}</div>
-                    <h1>{{ $customerDisplayName }}</h1>
-                    <p>{{ $customer->website ?: 'Customer account' }}</p>
-                    <span class="mc-customer-status {{ $customer->active ? 'is-active' : 'is-inactive' }}">
-                        {{ $customer->active ? 'Active customer' : 'Inactive customer' }}
-                    </span>
-                    @if ($primaryContact?->email)
-                        <div class="mc-customer-quick-actions">
-                            <a href="mailto:{{ $primaryContact->email }}">Email contact</a>
+                    <div class="mc-customer-identity-main">
+                        <div class="mc-customer-avatar" aria-hidden="true">{{ $customerInitial }}</div>
+                        <div class="mc-customer-identity-copy">
+                            <h1>{{ $customerDisplayName }}</h1>
+                            <p>{{ $customer->website ?: 'Customer account' }}</p>
+                            <div class="mc-customer-identity-meta">
+                                <span class="mc-customer-status {{ $customer->active ? 'is-active' : 'is-inactive' }}">
+                                    {{ $customer->active ? 'Active customer' : 'Inactive customer' }}
+                                </span>
+                                @if ($primaryContact?->email)
+                                    <div class="mc-customer-quick-actions">
+                                        <a href="mailto:{{ $primaryContact->email }}">Email contact</a>
+                                    </div>
+                                @endif
+                            </div>
                         </div>
-                    @endif
+                    </div>
                 </section>
 
                 <nav class="mc-customer-profile-tabs" aria-label="Customer profile sections" role="tablist" data-customer-profile-tabs>
