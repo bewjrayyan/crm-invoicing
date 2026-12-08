@@ -1,6 +1,14 @@
 @props(['name'])
 <svg {{ $attributes->merge(['viewBox' => '0 0 24 24', 'fill' => 'none', 'stroke' => 'currentColor', 'stroke-width' => '1.8', 'stroke-linecap' => 'round', 'stroke-linejoin' => 'round', 'aria-hidden' => 'true']) }}>
     @switch($name)
+        @case('plus')<path d="M12 5v14M5 12h14" />@break
+        @case('close')<path d="m6 6 12 12M18 6 6 18" />@break
+        @case('chevron')<path d="m7 10 5 5 5-5" />@break
+        @case('edit')<path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" />@break
+        @case('pdf')<path d="M6 3h9l4 4v14H6zM15 3v5h4M9 13h7M9 17h4" />@break
+        @case('print')<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM17 11h.01" />@break
+        @case('mail')<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />@break
+        @case('back')<path d="m10 5-7 7 7 7M3 12h18" />@break
         @case('menu')<path d="M4 7h16M4 12h16M4 17h16" />@break
         @case('search')<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" />@break
         @case('dashboard')<path d="M3 12 12 3l9 9M5 10v10h14V10" />@break

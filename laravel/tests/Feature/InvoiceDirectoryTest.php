@@ -345,6 +345,22 @@ final class InvoiceDirectoryTest extends TestCase
             ->assertSee('Showing 26 to 27 of 27 entries');
     }
 
+    public function test_invoice_navigation_preserves_the_filtered_list_context(): void
+    {
+        $staff = $this->staff();
+        $this->permission($staff, 'view');
+        $invoice = $this->invoice(number: 71);
+        $query = ['q' => 'INV-0071', 'status' => 1, 'client_id' => 1, 'page' => 1];
+        $detail = route('staff.invoices.show', ['invoice' => $invoice] + $query);
+        $list = route('staff.invoices.index', $query);
+
+        $this->actingAs($staff, 'staff')->get($list)->assertOk()->assertSee('href="'.e($detail).'"', false);
+        $this->get($detail)->assertOk()->assertSee('href="'.e($list).'"', false)
+            ->assertSee('data-invoice-back', false)->assertSee('INV-0071');
+        $this->assertSame(1, DB::connection('legacy')->table('invoices')->count());
+        $this->assertSame(0, DB::connection('legacy')->table('invoicepaymentrecords')->count());
+    }
+
     public function test_invoice_preview_normalizes_legacy_line_breaks_without_executing_markup(): void
     {
         $staff = $this->staff();

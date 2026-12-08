@@ -1,89 +1,325 @@
-<x-admin-layout title="Customer profile" :heading="$customer->company ?: 'Customer #'.$customer->getKey()" dashboard>
-    <div class="mc-customer-page">
-        <a class="mc-customer-back" href="{{ route('staff.customers.index') }}">← Customers</a>
-        <h1>#{{ $customer->getKey() }} {{ $customer->company ?: 'Customer' }}</h1>
-        @unless ($customer->active)<div class="mc-alert mc-alert-warning">This customer is inactive.</div>@endunless
-        <div class="mc-customer-layout">
-            <nav class="mc-customer-tabs" aria-label="Customer sections">
-                <a href="#profile" class="is-active" aria-current="location">Profile</a>
-                <a href="#billing-shipping">Billing &amp; shipping</a>
-                <a href="#custom-fields">Custom fields <span>{{ $customerCustomFields->count() }}</span></a>
-                <a href="#contacts">Contacts <span>{{ $customer->contacts->count() }}</span></a>
-                <a href="#groups">Groups <span>{{ $customer->groups->count() }}</span></a>
+<x-admin-layout :title="$customerDisplayName" dashboard>
+    @php
+        $customerInitial = \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($customerDisplayName, 0, 1));
+        $location = collect([
+            $customer->city,
+            $customer->state,
+            $countryLabels[$customer->country] ?? null,
+        ])->filter()->implode(', ');
+        $maxPayments = max(1, $overview['months']->max('payments'));
+        $maxInvoices = max(1, $overview['months']->max('invoices'));
+        $invoicePoints = $overview['months']->values()->map(function (array $month, int $index) use ($maxInvoices): string {
+            $x = 20 + ($index * (680 / 11));
+            $y = 126 - (($month['invoices'] / $maxInvoices) * 92);
+
+            return number_format($x, 1, '.', '').','.number_format($y, 1, '.', '');
+        })->implode(' ');
+        $invoiceArea = '20,130 '.$invoicePoints.' 700,130';
+    @endphp
+
+    <div class="mc-customer-detail">
+        <header class="mc-customer-detail-heading">
+            <nav aria-label="Breadcrumb">
+                <a href="{{ route('staff.customers.index') }}">Customers</a>
+                <span aria-hidden="true">/</span>
+                <span>{{ $customerDisplayName }}</span>
             </nav>
-            <div class="mc-customer-content">
-                <section id="profile" class="mc-widget mc-customer-panel">
-                    <h2>Profile</h2>
-                    @if ($canEdit && $writesEnabled)
+            <span class="mc-customer-id-badge">Customer #{{ $customer->getKey() }}</span>
+        </header>
+
+        @unless ($customer->active)
+            <div class="mc-alert mc-alert-warning">This customer is inactive.</div>
+        @endunless
+
+        <div class="mc-customer-workspace">
+            <aside class="mc-customer-sidebar" aria-label="Customer details">
+                <section class="mc-customer-identity">
+                    <div class="mc-customer-avatar" aria-hidden="true">{{ $customerInitial }}</div>
+                    <h1>{{ $customerDisplayName }}</h1>
+                    <p>{{ $customer->website ?: 'Customer account' }}</p>
+                    <span class="mc-customer-status {{ $customer->active ? 'is-active' : 'is-inactive' }}">
+                        {{ $customer->active ? 'Active customer' : 'Inactive customer' }}
+                    </span>
+                    @if ($primaryContact?->email)
+                        <div class="mc-customer-quick-actions">
+                            <a href="mailto:{{ $primaryContact->email }}">Email contact</a>
+                        </div>
+                    @endif
+                </section>
+
+                <nav class="mc-customer-profile-tabs" aria-label="Customer profile sections">
+                    <a href="#customer-details" class="is-active" aria-current="location">Details</a>
+                    <a href="#contacts">Contacts <span>{{ $customer->contacts->count() }}</span></a>
+                    <a href="#groups">Groups <span>{{ $customer->groups->count() }}</span></a>
+                </nav>
+
+                <section id="customer-details" class="mc-customer-summary-details">
+                    <dl>
+                        <div>
+                            <dt>Company</dt>
+                            <dd>{{ $customer->company ?: $customerDisplayName }}</dd>
+                        </div>
+                        <div>
+                            <dt>Email</dt>
+                            <dd>{{ $primaryContact?->email ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Website</dt>
+                            <dd>{{ $customer->website ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Location</dt>
+                            <dd>{{ $location ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Customer since</dt>
+                            <dd>{{ $overview['customerSince'] ?: '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Contacts</dt>
+                            <dd>{{ number_format($overview['contacts']) }}</dd>
+                        </div>
+                    </dl>
+                </section>
+
+                @if ($canEdit && $writesEnabled)
+                    <details id="edit-profile" class="mc-customer-edit-details">
+                        <summary>Edit customer details</summary>
                         @include('admin.customers.partials.profile-form')
-                    @else
-                        <dl class="mc-customer-fields">
-                        @foreach ([
-                            'Company' => $customer->company,
-                            'VAT number' => $customer->vat,
-                            'Phone' => $customer->phonenumber,
-                            'Website' => $customer->website,
-                            'Address' => $customer->address,
-                            'City' => $customer->city,
-                            'State' => $customer->state,
-                            'Postal code' => $customer->zip,
-                        ] as $label => $value)
-                            <div class="mc-customer-field"><dt>{{ $label }}</dt><dd>{{ $value ?: '—' }}</dd></div>
-                        @endforeach
-                        <div class="mc-customer-field"><dt>Status</dt><dd>{{ $customer->active ? 'Active' : 'Inactive' }}</dd></div>
-                        </dl>
+                    </details>
+                @endif
+            </aside>
+
+            <div class="mc-customer-main">
+                <nav class="mc-customer-tabs" aria-label="Customer overview">
+                    <a href="#customer-overview" class="is-active" aria-current="page">Overview</a>
+                    @if ($overview['canViewContracts'])
+                        <a href="{{ route('staff.contracts.index', ['client_id' => $customer->getKey()]) }}">
+                            Contracts <span>{{ number_format($overview['contracts']) }}</span>
+                        </a>
                     @endif
-                </section>
-                <section id="billing-shipping" class="mc-widget mc-customer-panel">
-                    <h2>Billing &amp; shipping</h2>
-                    <div class="mc-customer-records">
-                        @if ($canEdit && $writesEnabled && config('legacy.customers.address_writes_enabled'))
-                            <a class="mc-primary-action" href="{{ route('staff.customers.addresses.edit', $customer) }}">Edit addresses</a>
-                        @endif
-                        @foreach (['billing' => 'Billing address', 'shipping' => 'Shipping address'] as $prefix => $label)
-                            <h3>{{ $label }}</h3>
-                            <dl class="mc-customer-fields">
-                                @foreach (['street' => 'Street', 'city' => 'City', 'state' => 'State', 'zip' => 'Postal code', 'country' => 'Country'] as $field => $fieldLabel)
-                                    @php($value = $field === 'country' ? ($countryLabels[$customer->{$prefix.'_country'}] ?? null) : ($field === 'street' ? \App\Application\Customers\SaveCustomerAddresses::editableStreet($customer->{$prefix.'_street'}) : $customer->{$prefix.'_'.$field}))
-                                    <div class="mc-customer-field"><dt>{{ $fieldLabel }}</dt><dd style="white-space:pre-line">{{ $value ?: '—' }}</dd></div>
-                                @endforeach
-                            </dl>
-                        @endforeach
-                    </div>
-                </section>
-                <section id="custom-fields" class="mc-widget mc-customer-panel">
-                    <h2>Custom fields</h2>
-                    <div class="mc-customer-records">
-                        @if ($canEdit && $writesEnabled && config('legacy.customers.custom_field_writes_enabled') && $customerCustomFields->isNotEmpty())
-                            <a class="mc-primary-action" href="{{ route('staff.customers.custom-fields.edit', $customer) }}">Edit custom fields</a>
-                        @endif
-                        @forelse ($customerCustomFields as $field)
-                            <div class="mc-customer-field"><dt>{{ $field->name }}</dt><dd style="white-space:pre-line">{{ $customFields->plainText($customerCustomFieldValues[$field->id] ?? null) ?: '—' }}</dd></div>
-                        @empty
-                            <p class="mc-empty">No active customer custom fields.</p>
-                        @endforelse
-                    </div>
-                </section>
-                <section id="contacts" class="mc-widget mc-customer-panel"><h2>Contacts</h2><div class="mc-customer-records">
-                    @if ($writesEnabled && config('legacy.customers.contact_writes_enabled') && ($staffCanCreateContact ?? false))
-                        <a class="mc-primary-action" href="{{ route('staff.customers.contacts.create', $customer) }}">Add contact</a>
+                    @if ($overview['canViewEstimates'])
+                        <a href="{{ route('staff.estimates.index', ['client_id' => $customer->getKey()]) }}">
+                            Estimates <span>{{ number_format($overview['estimates']) }}</span>
+                        </a>
                     @endif
-                    @forelse ($customer->contacts as $contact)
-                        <div class="mc-customer-record"><strong>{{ trim($contact->firstname.' '.$contact->lastname) }}</strong><span>{{ $contact->email }}</span><span>{{ $contact->active ? 'Active' : 'Inactive' }}@if ($contact->is_primary) · Primary @endif @if ($writesEnabled && config('legacy.customers.contact_writes_enabled') && $canEdit) · <a href="{{ route('staff.customers.contacts.edit', [$customer, $contact]) }}">Edit</a> @endif</span>
-                            @foreach ($contactCustomFields as $field)
-                                @php($saved = $contactCustomFieldValues->get($contact->id)?->firstWhere('fieldid', $field->id))
-                                @if ($saved && $saved->value !== '')
-                                    <span>{{ $field->name }}: {{ $customFields->plainText($saved->value) }}</span>
-                                @endif
+                    @if ($overview['canViewInvoices'])
+                        <a href="{{ route('staff.invoices.index', ['client_id' => $customer->getKey()]) }}">
+                            Billing <span>{{ number_format($overview['invoices']) }}</span>
+                        </a>
+                    @endif
+                </nav>
+
+                <div class="mc-customer-overview-content">
+                    <section id="customer-overview" class="mc-customer-overview">
+                        <header class="mc-customer-overview-heading">
+                            <div>
+                                <span class="mc-customer-eyebrow">Customer account</span>
+                                <h2>Overview</h2>
+                            </div>
+                            <span>Live CRM data</span>
+                        </header>
+
+                        <div class="mc-customer-overview-cards">
+                            <article aria-label="Contacts: {{ number_format($overview['contacts']) }}">
+                                <span>Contacts</span>
+                                <strong>{{ number_format($overview['contacts']) }}</strong>
+                                <small>People linked to this account</small>
+                            </article>
+                            @if ($overview['canViewInvoices'])
+                                <article aria-label="Invoices issued: {{ number_format($overview['invoices']) }}">
+                                    <span>Invoices issued</span>
+                                    <strong>{{ number_format($overview['invoices']) }}</strong>
+                                    <small>Invoices visible to you</small>
+                                </article>
+                            @endif
+                            @if ($overview['canViewEstimates'])
+                                <article aria-label="Estimates: {{ number_format($overview['estimates']) }}">
+                                    <span>Estimates</span>
+                                    <strong>{{ number_format($overview['estimates']) }}</strong>
+                                    <small>Estimates visible to you</small>
+                                </article>
+                            @endif
+                            @if ($overview['canViewContracts'])
+                                <article aria-label="Contracts: {{ number_format($overview['contracts']) }}">
+                                    <span>Contracts</span>
+                                    <strong>{{ number_format($overview['contracts']) }}</strong>
+                                    <small>Contracts visible to you</small>
+                                </article>
+                            @endif
+                            <article aria-label="Customer since: {{ $overview['customerSince'] ?: '—' }}">
+                                <span>Customer since</span>
+                                <strong>{{ $overview['customerSince'] ?: '—' }}</strong>
+                                <small>Account creation date</small>
+                            </article>
+                            <article aria-label="Account status: {{ $customer->active ? 'Active' : 'Inactive' }}">
+                                <span>Account status</span>
+                                <strong class="mc-customer-status-value">{{ $customer->active ? 'Active' : 'Inactive' }}</strong>
+                                <small>Current customer record</small>
+                            </article>
+                        </div>
+
+                        <div class="mc-customer-chart-grid">
+                            @if ($overview['hasPaymentTrend'])
+                                <section class="mc-customer-chart-card">
+                                    <header>
+                                        <div>
+                                            <h3>Payments per month</h3>
+                                            <p>Number of payment records · last 12 months</p>
+                                        </div>
+                                        @if ($overview['canViewPayments'])
+                                            <a href="{{ route('staff.payments.index', ['client_id' => $customer->getKey()]) }}">Billing →</a>
+                                        @endif
+                                    </header>
+                                    @if ($overview['payments'] > 0)
+                                        <div class="mc-customer-bar-chart" role="img" aria-label="Monthly payment record counts">
+                                            @foreach ($overview['months'] as $month)
+                                                @php($barHeight = $month['payments'] > 0 ? max(4, ($month['payments'] / $maxPayments) * 100) : 0)
+                                                <div class="mc-customer-bar-column" title="{{ $month['key'] }}: {{ $month['payments'] }} payments">
+                                                    <span>{{ $month['payments'] ?: '' }}</span>
+                                                    <div><i style="height: {{ $barHeight }}%"></i></div>
+                                                    <small>{{ $month['label'] }}</small>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <p class="mc-customer-chart-empty">No payments recorded for this customer.</p>
+                                    @endif
+                                </section>
+                            @endif
+
+                            @if ($overview['hasInvoiceTrend'])
+                                <section class="mc-customer-chart-card mc-customer-chart-card--wide">
+                                    <header>
+                                        <div>
+                                            <h3>Invoice activity</h3>
+                                            <p>Invoices issued per month · last 12 months</p>
+                                        </div>
+                                        @if ($overview['canViewInvoices'])
+                                            <a href="{{ route('staff.invoices.index', ['client_id' => $customer->getKey()]) }}">Billing →</a>
+                                        @endif
+                                    </header>
+                                    @if ($overview['invoices'] > 0)
+                                        <div class="mc-customer-line-chart" role="img" aria-label="Monthly invoice counts">
+                                            <svg viewBox="0 0 720 160" preserveAspectRatio="none">
+                                                <line x1="20" y1="40" x2="700" y2="40"></line>
+                                                <line x1="20" y1="85" x2="700" y2="85"></line>
+                                                <line x1="20" y1="130" x2="700" y2="130"></line>
+                                                <polygon points="{{ $invoiceArea }}"></polygon>
+                                                <polyline points="{{ $invoicePoints }}"></polyline>
+                                                @foreach ($overview['months'] as $index => $month)
+                                                    <text x="{{ 20 + ($index * (680 / 11)) }}" y="153">{{ $month['label'] }}</text>
+                                                @endforeach
+                                            </svg>
+                                        </div>
+                                    @else
+                                        <p class="mc-customer-chart-empty">No invoices issued for this customer.</p>
+                                    @endif
+                                </section>
+                            @endif
+                        </div>
+                    </section>
+
+                    <section id="billing-shipping" class="mc-customer-panel">
+                        <div class="mc-customer-panel-heading">
+                            <div>
+                                <span class="mc-customer-eyebrow">Addresses</span>
+                                <h2>Billing &amp; shipping</h2>
+                            </div>
+                            @if ($canEdit && $writesEnabled && config('legacy.customers.address_writes_enabled'))
+                                <a class="mc-customer-section-action" href="{{ route('staff.customers.addresses.edit', $customer) }}">Edit addresses</a>
+                            @endif
+                        </div>
+                        <div class="mc-customer-address-grid">
+                            @foreach (['billing' => 'Billing address', 'shipping' => 'Shipping address'] as $prefix => $label)
+                                <section>
+                                    <h3>{{ $label }}</h3>
+                                    <dl class="mc-customer-fields">
+                                        @foreach (['street' => 'Street', 'city' => 'City', 'state' => 'State', 'zip' => 'Postal code', 'country' => 'Country'] as $field => $fieldLabel)
+                                            @php($value = $field === 'country' ? ($countryLabels[$customer->{$prefix.'_country'}] ?? null) : ($field === 'street' ? \App\Application\Customers\SaveCustomerAddresses::editableStreet($customer->{$prefix.'_street'}) : $customer->{$prefix.'_'.$field}))
+                                            <div class="mc-customer-field"><dt>{{ $fieldLabel }}</dt><dd style="white-space:pre-line">{{ $value ?: '—' }}</dd></div>
+                                        @endforeach
+                                    </dl>
+                                </section>
                             @endforeach
                         </div>
-                    @empty
-                        <p class="mc-empty">No contacts found.</p>
-                    @endforelse
-                </div></section>
-                <section id="groups" class="mc-widget mc-customer-panel"><h2>Groups</h2><div class="mc-customer-records">
-                    @forelse ($customer->groups as $group)<span class="mc-customer-group">{{ $group->name }}</span>@empty<p class="mc-empty">No groups assigned.</p>@endforelse
-                </div></section>
+                    </section>
+
+                    <section id="contacts" class="mc-customer-panel">
+                        <div class="mc-customer-panel-heading">
+                            <div>
+                                <span class="mc-customer-eyebrow">People</span>
+                                <h2>Contacts <span class="mc-customer-count">{{ $customer->contacts->count() }}</span></h2>
+                            </div>
+                            @if ($writesEnabled && config('legacy.customers.contact_writes_enabled') && ($staffCanCreateContact ?? false))
+                                <a class="mc-customer-section-action" href="{{ route('staff.customers.contacts.create', $customer) }}">+ Add contact</a>
+                            @endif
+                        </div>
+                        <div class="mc-customer-record-list">
+                            @forelse ($customer->contacts as $contact)
+                                <article class="mc-customer-contact-card">
+                                    <div class="mc-customer-contact-avatar" aria-hidden="true">
+                                        {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(trim($contact->firstname.' '.$contact->lastname) ?: 'C', 0, 1)) }}
+                                    </div>
+                                    <div class="mc-customer-contact-copy">
+                                        <strong>{{ trim($contact->firstname.' '.$contact->lastname) }}</strong>
+                                        <span>{{ $contact->email ?: 'No email address' }}</span>
+                                        <div class="mc-customer-contact-meta">
+                                            <span>{{ $contact->active ? 'Active' : 'Inactive' }}</span>
+                                            @if ($contact->is_primary)<span>Primary contact</span>@endif
+                                        </div>
+                                        @foreach ($contactCustomFields as $field)
+                                            @php($saved = $contactCustomFieldValues->get($contact->id)?->firstWhere('fieldid', $field->id))
+                                            @if ($saved && $saved->value !== '')
+                                                <span>{{ $field->name }}: {{ $customFields->plainText($saved->value) }}</span>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                    @if ($writesEnabled && config('legacy.customers.contact_writes_enabled') && $canEdit)
+                                        <a class="mc-customer-contact-edit" href="{{ route('staff.customers.contacts.edit', [$customer, $contact]) }}">Edit</a>
+                                    @endif
+                                </article>
+                            @empty
+                                <p class="mc-empty">No contacts found.</p>
+                            @endforelse
+                        </div>
+                    </section>
+
+                    <section id="custom-fields" class="mc-customer-panel">
+                        <div class="mc-customer-panel-heading">
+                            <div>
+                                <span class="mc-customer-eyebrow">Additional information</span>
+                                <h2>Custom fields <span class="mc-customer-count">{{ $customerCustomFields->count() }}</span></h2>
+                            </div>
+                            @if ($canEdit && $writesEnabled && config('legacy.customers.custom_field_writes_enabled') && $customerCustomFields->isNotEmpty())
+                                <a class="mc-customer-section-action" href="{{ route('staff.customers.custom-fields.edit', $customer) }}">Edit custom fields</a>
+                            @endif
+                        </div>
+                        <div class="mc-customer-fields">
+                            @forelse ($customerCustomFields as $field)
+                                <div class="mc-customer-field"><dt>{{ $field->name }}</dt><dd style="white-space:pre-line">{{ $customFields->plainText($customerCustomFieldValues[$field->id] ?? null) ?: '—' }}</dd></div>
+                            @empty
+                                <p class="mc-empty">No active customer custom fields.</p>
+                            @endforelse
+                        </div>
+                    </section>
+
+                    <section id="groups" class="mc-customer-panel">
+                        <div class="mc-customer-panel-heading">
+                            <div>
+                                <span class="mc-customer-eyebrow">Organization</span>
+                                <h2>Groups <span class="mc-customer-count">{{ $customer->groups->count() }}</span></h2>
+                            </div>
+                        </div>
+                        <div class="mc-customer-group-list">
+                            @forelse ($customer->groups as $group)
+                                <span class="mc-customer-group">{{ $group->name }}</span>
+                            @empty
+                                <p class="mc-empty">No groups assigned.</p>
+                            @endforelse
+                        </div>
+                    </section>
+                </div>
             </div>
         </div>
     </div>

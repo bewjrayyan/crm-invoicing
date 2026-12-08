@@ -1,5 +1,13 @@
 # MediaCreative CodeIgniter-to-Laravel Migration Roadmap
 
+Latest Goals notification increment: Laravel now has a dry-run-first `migration:goals-notify` command for built-in goal types 1–8. Explicit apply mode is gated by a disabled-by-default feature switch, the global clone write gates, and `goals_notification_owner=laravel`; the CodeIgniter cron hook respects that same owner value. Laravel scheduling is conditional and every five minutes, with overlap/single-server locks. No ownership option was changed, and notification hooks, Pusher, custom goal types, and real-MySQL cutover validation remain pending.
+
+Latest Goals dashboard increment: the Laravel admin dashboard now renders a read-only widget for visible, unnotified built-in goals, with progress calculated by the existing Goals report. Per-type invoice/customer/contract/estimate permissions and the staff-only widget boundary match the legacy behavior. Module-defined goal types remain unsupported; notification ownership and real-MySQL cutover validation are unchanged.
+
+Latest dashboard analytics increment: the Laravel dashboard now presents live base-currency invoiced/collected trends, payment methods, payment-and-credit-adjusted receivables, aging, invoice statuses, estimate status and latest estimates, active customers, the active lead pipeline, overdue invoices, and recent activity. Global figures are admin-only, financial totals are withheld if the default currency is missing, and all dashboard queries are read-only. This does not constitute domain cutover or production parity sign-off.
+
+Latest customer sales-document increment: customers with the existing estimate/proposal permission can view or download private A4 PDFs for their visible estimates and proposals. PDF routes repeat row-level ownership and draft-visibility checks, disable remote resources, PHP and JavaScript, and sanitize proposal HTML. These remain read-only Laravel renditions; acceptance/decline, identity confirmation, public hash links, email, hooks, and conversion to invoices remain pending.
+
 Latest Estimate Request increment: staff directory and detail are Laravel-owned at `/admin/estimate_request`, including global/assigned-only visibility, search, filters, sanitized submission data, related contact/lead links, tags, and guarded downloads of files already imported into Laravel private storage. Administrators can inspect, create, edit and delete form definitions, add/edit/reorder/remove supported fields with `ESTIMATE_REQUEST_FORM_WRITES_ENABLED=true` on the clone, and test sample input in an administrator-only preview without saving or sending a request. The normalizer validates required email, field types, dates and configured choices, and fails closed for unsupported file fields. Deleting a form preserves historical requests and clears their form association. Status, assignee and tag edits remain separately gated; guarded request deletion removes related metadata and moves imported attachments to private recovery storage, refusing to proceed when any attachment is missing from Laravel storage. Both Estimate Request write switches default off. The legacy drag-and-drop designer and arbitrary third-party field types are not equivalent. Assignment email, notifications, hooks, public `/forms/quote/{key}` submissions, upload/import and estimate/proposal conversion remain pending. Do not cut this module over for production intake.
 
 Latest Support increment: customer ticket creation is now available at Laravel `/clients/open_ticket` behind `SUPPORT_CLIENT_TICKET_CREATE_WRITES_ENABLED=false` plus the global clone write gate. It binds the authenticated customer, validates visible departments and same-customer projects, records ticket/activity rows transactionally, blocks form replay, and can save separately gated private attachments. Customer-visible editable ticket custom fields now use the original `customfieldsvalues` structure, with required/choice validation and escaped display for customers and staff. Unsupported field types and required non-editable fields fail closed. Staff ticket custom-field editing is available behind `SUPPORT_STAFF_TICKET_CUSTOM_FIELD_WRITES_ENABLED=false`, with role and department checks, validated field types, transactional writes, and hidden admin-only values. Outbound email, notifications, hooks and real-MySQL cutover validation remain blockers; the original database has not been changed.
@@ -232,7 +240,7 @@ Exit gate: record totals, filters, permissions, import/export, and activity logs
 - Customer Projects now has read-only Laravel list/overview, customer-visible private file downloads, milestones, tasks/detail, activity, discussions/comments, and project-scoped invoice, estimate, contract, proposal, and support-ticket lists. Every route checks Projects contact permission, customer ownership, per-project feature/view settings, and row-level visibility. Customer task writes, finance transactions, upload, notification, and custom hook parity is still pending.
 - Tasks, assignees, followers, comments, timers, and milestones
 - Tickets, departments, priorities, attachments, and email piping
-- Goals: Laravel now has a permission-gated directory/detail with progress for core types 1–8 and separately gated create/edit/delete (`GOAL_RECORD_WRITES_ENABLED=false`). Writes validate legacy fields and save activity logs transactionally; extending a processed deadline resets notification status. Notification delivery, module-defined types, dashboard widgets, scheduled ownership and clone-MySQL parity remain pending.
+- Goals: Laravel now has a permission-gated directory/detail and read-only dashboard widget with progress for built-in types 1–8, plus separately gated create/edit/delete (`GOAL_RECORD_WRITES_ENABLED=false`). Writes validate legacy fields and save activity logs transactionally; extending a processed deadline resets notification status. Module-defined types, complete notification-hook/Pusher parity, scheduled ownership transfer and clone-MySQL parity remain pending.
 - Surveys
 
 The current `Projects_model`, `Tasks_model`, `Tickets_model`, and cron integrations are large. Split commands from queries before route cutover.
@@ -241,7 +249,7 @@ The current `Projects_model`, `Tasks_model`, `Tickets_model`, and cron integrati
 
 - Proposals
 - Estimates
-- Customer Estimates and Proposals now have read-only Laravel list/detail views with contact permission, ownership, linked-lead proposal and draft-suppression checks. Acceptance/decline, PDF, public hash links, selectable items, email, hooks, and conversion to invoice remain pending.
+- Customer Estimates and Proposals have read-only Laravel list/detail views and private A4 PDF view/download with contact permission, ownership, linked-lead proposal, and draft-suppression checks. Acceptance/decline, identity confirmation/signature, public hash links, selectable items, email, hooks, and conversion to invoice remain pending.
 - Invoices and recurring invoices
 - Payments and payment attempts
 - Credit notes
@@ -308,14 +316,8 @@ Each domain must pass:
 - Browser smoke tests for desktop and mobile
 - Data reconciliation before and after route cutover
 
-## 10. Immediate next action
+## 10. Current continuation guidance
 
-Complete Wave 0 before scaffolding Laravel:
+The original Wave 0 list describes bootstrap work before the Laravel application existed; it is not the current execution queue. Continue with the pending domain work listed in Waves 1–8, one independently testable vertical slice at a time, and update this roadmap only after implementation and validation. The latest customer estimate/proposal slice adds read-only PDF renditions; the next estimate/proposal work still needs explicit acceptance/decline and signature behavior, including legacy side-effect parity and disabled-by-default clone write gates. Do not initialize a second repository, recreate Laravel scaffolding, or infer production cutover approval from local tests.
 
-1. Initialize a Git repository in this clone.
-2. Add a production-safe `.gitignore` without committing credentials or uploads.
-3. Inventory the live/sanitized database schema.
-4. Generate a controller-action and route contract.
-5. Build the first smoke-test harness around the untouched CodeIgniter application.
-
-No production deployment or database mutation is authorized by this roadmap.
+No production deployment or live/production database mutation is authorized by this roadmap.

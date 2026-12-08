@@ -9,9 +9,12 @@ use App\Models\Currency;
 use App\Models\Estimate;
 use App\Models\LegacyOption;
 use App\Models\Proposal;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 final class ClientSalesDocumentController extends Controller
@@ -40,20 +43,33 @@ final class ClientSalesDocumentController extends Controller
 
     public function estimate(Request $request, Estimate $estimate, SalesDocumentPresentation $presentation): View
     {
-        $contact = $this->authorizedContact($request, 2);
-        abort_unless($this->visibleEstimates($contact)->whereKey($estimate->getKey())->exists(), 404);
-        $estimate->load([
-            'customer:userid,company',
-            'currencyRecord:id,name,symbol,decimal_separator,thousand_separator,placement',
-            'items' => fn ($query) => $query->with('taxes')->orderBy('item_order')->orderBy('id'),
-        ]);
+        $this->authorizeEstimate($request, $estimate);
+        $this->loadEstimateDetails($estimate);
 
         return view('client.sales.show', [
             'kind' => 'estimates', 'document' => $estimate, 'presentation' => $presentation,
             'number' => $presentation->estimateNumber($estimate, $this->padding()),
-            'currency' => $estimate->currencyRecord, 'removeZeroDecimals' => $this->removeZeroDecimals(),
+            'currency' => (int) $estimate->currency === 0 ? Currency::query()->where('isdefault', 1)->first() : $estimate->currencyRecord,
+            'removeZeroDecimals' => $this->removeZeroDecimals(),
             'safeContent' => null,
         ]);
+    }
+
+    public function estimatePdf(Request $request, Estimate $estimate, SalesDocumentPresentation $presentation): Response
+    {
+        $this->authorizeEstimate($request, $estimate);
+        $this->loadEstimateDetails($estimate);
+        $padding = $this->padding();
+        $number = $presentation->estimateNumber($estimate, $padding);
+
+        return $this->documentPdf($request, 'admin.estimates.pdf', [
+            'estimate' => $estimate,
+            'presentation' => $presentation,
+            'currency' => (int) $estimate->currency === 0 ? Currency::query()->where('isdefault', 1)->first() : $estimate->currencyRecord,
+            'company' => $this->companyDetails(),
+            'padding' => $padding,
+            'removeZeroDecimals' => $this->removeZeroDecimals(),
+        ], $number, 'estimate-'.$estimate->getKey());
     }
 
     public function proposals(Request $request, SalesDocumentPresentation $presentation, ?int $status = null): View
@@ -78,12 +94,8 @@ final class ClientSalesDocumentController extends Controller
 
     public function proposal(Request $request, Proposal $proposal, SalesDocumentPresentation $presentation, LegacyHtmlPurifier $purifier): View
     {
-        $contact = $this->authorizedContact($request, 4);
-        abort_unless($this->visibleProposals($contact)->whereKey($proposal->getKey())->exists(), 404);
-        $proposal->load([
-            'currencyRecord:id,name,symbol,decimal_separator,thousand_separator,placement',
-            'items' => fn ($query) => $query->with('taxes')->orderBy('item_order')->orderBy('id'),
-        ]);
+        $this->authorizeProposal($request, $proposal);
+        $this->loadProposalDetails($proposal);
 
         return view('client.sales.show', [
             'kind' => 'proposals', 'document' => $proposal, 'presentation' => $presentation,
@@ -92,6 +104,24 @@ final class ClientSalesDocumentController extends Controller
             'removeZeroDecimals' => $this->removeZeroDecimals(),
             'safeContent' => $purifier->purify((string) $proposal->content),
         ]);
+    }
+
+    public function proposalPdf(Request $request, Proposal $proposal, SalesDocumentPresentation $presentation, LegacyHtmlPurifier $purifier): Response
+    {
+        $this->authorizeProposal($request, $proposal);
+        $this->loadProposalDetails($proposal);
+        $prefix = $this->option('proposal_number_prefix', 'PRO-');
+        $number = $presentation->proposalNumber($proposal, $prefix, $this->padding());
+
+        return $this->documentPdf($request, 'admin.proposals.pdf', [
+            'proposal' => $proposal,
+            'presentation' => $presentation,
+            'number' => $number,
+            'currency' => (int) $proposal->currency === 0 ? Currency::query()->where('isdefault', 1)->first() : $proposal->currencyRecord,
+            'company' => $this->companyDetails(),
+            'safeContent' => $purifier->purify((string) $proposal->content),
+            'removeZeroDecimals' => $this->removeZeroDecimals(),
+        ], $number, 'proposal-'.$proposal->getKey());
     }
 
     private function authorizedContact(Request $request, int $permissionId): Contact
@@ -103,6 +133,72 @@ final class ClientSalesDocumentController extends Controller
             ->where('userid', $contact->getKey())->where('permission_id', $permissionId)->exists(), 403);
 
         return $contact;
+    }
+
+    private function authorizeEstimate(Request $request, Estimate $estimate): void
+    {
+        $contact = $this->authorizedContact($request, 2);
+        abort_unless($this->visibleEstimates($contact)->whereKey($estimate->getKey())->exists(), 404);
+    }
+
+    private function authorizeProposal(Request $request, Proposal $proposal): void
+    {
+        $contact = $this->authorizedContact($request, 4);
+        abort_unless($this->visibleProposals($contact)->whereKey($proposal->getKey())->exists(), 404);
+    }
+
+    private function loadEstimateDetails(Estimate $estimate): void
+    {
+        $estimate->load([
+            'customer:userid,company',
+            'currencyRecord:id,name,symbol,decimal_separator,thousand_separator,placement',
+            'items' => fn ($query) => $query->with('taxes')->orderBy('item_order')->orderBy('id'),
+        ]);
+    }
+
+    private function loadProposalDetails(Proposal $proposal): void
+    {
+        $proposal->load([
+            'currencyRecord:id,name,symbol,decimal_separator,thousand_separator,placement',
+            'items' => fn ($query) => $query->with('taxes')->orderBy('item_order')->orderBy('id'),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function documentPdf(Request $request, string $view, array $data, string $number, string $fallback): Response
+    {
+        $options = new Options;
+        $options->setChroot(resource_path('views'));
+        $options->setIsRemoteEnabled(false);
+        $options->setIsPhpEnabled(false);
+        $options->setIsJavascriptEnabled(false);
+        $options->setDefaultFont('DejaVu Sans');
+        $pdf = new Dompdf($options);
+        $pdf->loadHtml(view($view, $data)->render(), 'UTF-8');
+        $pdf->setPaper('A4');
+        $pdf->render();
+        $filename = trim(preg_replace('/[^A-Za-z0-9._-]+/', '-', $number) ?? '', '.-') ?: $fallback;
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline').'; filename="'.$filename.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function companyDetails(): array
+    {
+        return LegacyOption::query()->whereIn('name', [
+            'invoice_company_name', 'invoice_company_address', 'invoice_company_city',
+            'invoice_company_postal_code', 'invoice_company_phonenumber', 'company_vat',
+        ])->pluck('value', 'name')->all();
     }
 
     private function visibleEstimates(Contact $contact): Builder

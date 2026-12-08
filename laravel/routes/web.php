@@ -168,8 +168,10 @@ Route::controller(ClientSalesDocumentController::class)
     ->name('client.sales.')
     ->group(function (): void {
         Route::get('/estimates/{status?}', 'estimates')->whereNumber('status')->name('estimates.index');
+        Route::get('/estimate/{estimate}/pdf', 'estimatePdf')->name('estimates.pdf');
         Route::get('/estimate/{estimate}', 'estimate')->name('estimates.show');
         Route::get('/proposals/{status?}', 'proposals')->whereNumber('status')->name('proposals.index');
+        Route::get('/proposal/{proposal}/pdf', 'proposalPdf')->name('proposals.pdf');
         Route::get('/proposal/{proposal}', 'proposal')->name('proposals.show');
     });
 

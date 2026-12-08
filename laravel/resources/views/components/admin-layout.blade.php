@@ -64,11 +64,13 @@
     @fonts
     @vite(['resources/css/adminator.css', 'resources/js/app.js'])
 </head>
-<body @class(['mc-admin', 'mc-adminator', 'mc-perfex-invoice' => request()->routeIs('staff.invoices.*')])>
+<body @class(['mc-admin', 'mc-adminator', 'mc-invoice-detail-page' => request()->routeIs('staff.invoices.show')])>
     <a class="mc-skip" href="#main-content">Skip to content</a>
     <div class="mc-shell shell">
     <aside id="admin-sidebar" class="mc-sidebar d-sidebar" aria-label="Administration">
-        <a href="{{ route('staff.dashboard') }}" class="mc-brand brand" aria-label="MediaCreative dashboard"><span class="mc-brand-mark brand-logo"><x-admin-logo width="32" height="32" /></span><span class="brand-text"><strong class="brand-name">MediaCreative</strong><small class="brand-tag">CRM WORKSPACE</small></span></a>
+        <a href="{{ route('staff.dashboard') }}" class="mc-brand" aria-label="MediaCreative dashboard"><strong class="brand-name">mediacreative</strong><span class="brand-tag">CRM</span></a>
+        <button type="button" class="mc-sidebar-close" aria-label="Close menu" data-admin-menu-close><x-admin-icon name="close" /></button>
+        <div class="mc-workspace-name"><x-admin-icon name="customers" /><span>{{ $companyName ?: config('app.name') }}</span></div>
         <nav class="mc-side-nav" aria-label="Main menu">
             <div class="mc-nav-label">Workspace</div>
             @foreach ($navigation as $item)
@@ -102,7 +104,7 @@
     </aside>
     <div class="mc-app-main main">
     <header class="mc-topbar d-topbar">
-        <div class="crumbs"><button type="button" class="mc-menu-toggle hamburger" aria-label="Toggle menu" aria-controls="admin-sidebar" aria-expanded="false" data-admin-menu-toggle><x-admin-icon name="menu" /></button><span>Workspace</span><span class="sep" aria-hidden="true">›</span><span class="current">{{ $title }}</span></div>
+        <div class="crumbs"><button type="button" class="mc-menu-toggle hamburger" aria-label="Toggle menu" aria-controls="admin-sidebar" aria-expanded="false" data-admin-menu-toggle><x-admin-icon name="menu" /></button><span>{{ request()->routeIs('staff.invoices.*', 'staff.payments.*', 'staff.estimates.*', 'staff.proposals.*', 'staff.credit-notes.*') ? 'Sales' : 'Workspace' }}</span><span class="sep" aria-hidden="true">›</span><span class="current">{{ $title }}</span></div>
         <div class="mc-top-actions topbar-actions"><div class="mc-top-search cmd" aria-hidden="true"><x-admin-icon name="search" /><span>Search...</span></div><a class="mc-top-action icon-btn" href="{{ route('staff.notifications.index') }}" aria-label="Notifications{{ $notificationNewCount ? ', '.$notificationNewCount.' new' : '' }}"><x-admin-icon name="notifications" />@if ($notificationNewCount)<span class="mc-notification-count" aria-hidden="true">{{ $notificationNewCount > 99 ? '99+' : $notificationNewCount }}</span>@endif</a><a class="mc-top-action icon-btn" href="{{ route('staff.tasks.index') }}" aria-label="Tasks"><x-admin-icon name="tasks" /></a><span class="mc-top-avatar avatar" title="{{ trim(($staff?->firstname ?? '').' '.($staff?->lastname ?? '')) }}">{{ mb_strtoupper(mb_substr($staff?->firstname ?? 'A', 0, 1)) }}</span></div>
     </header>
     <main id="main-content" class="mc-main">

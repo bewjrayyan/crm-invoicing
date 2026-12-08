@@ -6,6 +6,7 @@ use App\Models\CreditNote;
 use App\Models\Currency;
 use App\Models\Estimate;
 use App\Models\Proposal;
+use App\Models\SalesItem;
 
 final class SalesDocumentPresentation
 {
@@ -45,9 +46,25 @@ final class SalesDocumentPresentation
         return [1 => 'Draft', 2 => 'Sent', 3 => 'Declined', 4 => 'Accepted', 5 => 'Expired'][$status] ?? 'Unknown';
     }
 
+    public function lineTotal(SalesItem $item): string
+    {
+        $product = $this->cents((string) $item->rate) * $this->cents((string) $item->qty);
+        $cents = ($product < 0 ? -1 : 1) * intdiv(abs($product) + 50, 100);
+        $absolute = abs($cents);
+
+        return ($cents < 0 ? '-' : '').intdiv($absolute, 100).'.'.str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
+    }
+
     public function proposalStatus(int $status): string
     {
         return [1 => 'Open', 2 => 'Declined', 3 => 'Accepted', 4 => 'Sent', 5 => 'Revised', 6 => 'Draft'][$status] ?? 'Unknown';
+    }
+
+    public function plainText(?string $html): string
+    {
+        $lineBreaks = preg_replace('~<(?:br\s*/?|/p|/div|/li)>~i', "\n", $html ?? '') ?? '';
+
+        return trim(html_entity_decode(strip_tags($lineBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     public function creditNoteStatus(?int $status): string

@@ -82,6 +82,24 @@ final class CustomerDirectoryTest extends TestCase
                 }
             });
         }
+        foreach (['invoices', 'estimates'] as $document) {
+            Schema::connection('legacy')->table($document, function (Blueprint $table): void {
+                $table->date('date')->nullable();
+                $table->unsignedInteger('addedfrom')->default(0);
+                $table->unsignedInteger('sale_agent')->default(0);
+            });
+        }
+        Schema::connection('legacy')->create('contracts', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('client');
+            $table->unsignedInteger('addedfrom')->default(0);
+        });
+        Schema::connection('legacy')->create('invoicepaymentrecords', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('invoiceid');
+            $table->decimal('amount', 11, 2)->default(0);
+            $table->date('date')->nullable();
+        });
         Schema::connection('legacy')->create('contacts', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('userid');
@@ -179,7 +197,103 @@ final class CustomerDirectoryTest extends TestCase
 
         $this->get('/admin/clients/client/'.$customerId)
             ->assertOk()
-            ->assertSee('team@example.test');
+            ->assertSee('team@example.test')
+            ->assertSee('Customer details')
+            ->assertSee('Overview')
+            ->assertSee('Billing & shipping')
+            ->assertSee('mailto:team@example.test')
+            ->assertSee('&lt;script&gt;Acme&lt;/script&gt;', false)
+            ->assertDontSee('<script>Acme</script>', false);
+    }
+
+    public function test_customer_profile_uses_primary_contact_name_when_company_is_blank(): void
+    {
+        $staff = $this->staff(admin: true);
+        $customerId = $this->customer('', 'primary@example.test');
+
+        $this->actingAs($staff, 'staff')->get('/admin/clients/client/'.$customerId)
+            ->assertOk()
+            ->assertSee('Primary Contact')
+            ->assertSee('Customer #'.$customerId)
+            ->assertSee('primary@example.test');
+    }
+
+    public function test_customer_overview_shows_permission_scoped_document_counts_and_monthly_activity(): void
+    {
+        $staff = $this->staff(admin: true);
+        $customerId = $this->customer('Overview Co', 'overview@example.test');
+        $otherCustomerId = $this->customer('Other Co', 'other@example.test');
+        $currentMonth = now()->startOfMonth()->toDateString();
+        $previousMonth = now()->subMonth()->startOfMonth()->toDateString();
+
+        DB::connection('legacy')->table('invoices')->insert([
+            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+            ['clientid' => $customerId, 'status' => 1, 'date' => $previousMonth, 'addedfrom' => $staff->getKey()],
+            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+        ]);
+        DB::connection('legacy')->table('estimates')->insert([
+            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+        ]);
+        DB::connection('legacy')->table('contracts')->insert([
+            ['client' => $customerId, 'addedfrom' => $staff->getKey()],
+            ['client' => $otherCustomerId, 'addedfrom' => $staff->getKey()],
+        ]);
+        DB::connection('legacy')->table('invoicepaymentrecords')->insert([
+            ['invoiceid' => 1, 'amount' => 300, 'date' => $currentMonth],
+            ['invoiceid' => 3, 'amount' => 999, 'date' => $currentMonth],
+        ]);
+
+        $this->actingAs($staff, 'staff')->get('/admin/clients/client/'.$customerId)
+            ->assertOk()
+            ->assertSee('aria-label="Invoices issued: 2"', false)
+            ->assertSee('aria-label="Estimates: 1"', false)
+            ->assertSee('aria-label="Contracts: 1"', false)
+            ->assertSee('aria-label="Monthly payment record counts"', false)
+            ->assertSee('aria-label="Monthly invoice counts"', false)
+            ->assertSee(now()->format('Y-m').': 1 payments', false)
+            ->assertDontSee('999.00');
+    }
+
+    public function test_customer_directory_renders_real_summary_location_owner_and_status_filters(): void
+    {
+        $staff = $this->staff(admin: true);
+        $activeCustomer = $this->customer('Northstar Travel', 'northstar@example.test');
+        $inactiveCustomer = $this->customer('Inactive Customer', 'inactive@example.test');
+        DB::connection('legacy')->table('countries')->insert([
+            'country_id' => 1,
+            'short_name' => 'Malaysia',
+        ]);
+        DB::connection('legacy')->table('clients')->where('userid', $activeCustomer)->update([
+            'city' => 'Kuala Lumpur',
+            'state' => 'W.P. Kuala Lumpur',
+            'country' => 1,
+            'datecreated' => now()->startOfMonth()->toDateTimeString(),
+            'addedfrom' => $staff->getKey(),
+        ]);
+        DB::connection('legacy')->table('clients')->where('userid', $inactiveCustomer)->update([
+            'active' => false,
+            'datecreated' => now()->subYear()->toDateTimeString(),
+        ]);
+
+        $this->actingAs($staff, 'staff')->get('/admin/clients')
+            ->assertOk()
+            ->assertSee('Northstar Travel')
+            ->assertSee('Kuala Lumpur, W.P. Kuala Lumpur, Malaysia')
+            ->assertSee('Team Member')
+            ->assertSee('Created by')
+            ->assertSee('Inactive Customer')
+            ->assertSee('aria-label="Total customers: 2"', false)
+            ->assertSee('aria-label="Active customers: 1"', false)
+            ->assertSee('aria-label="Total contacts: 2"', false)
+            ->assertSee('aria-label="New this month: 1"', false);
+
+        $this->get('/admin/clients?status=inactive&sort=newest')
+            ->assertOk()
+            ->assertSee('Inactive Customer')
+            ->assertDontSee('Northstar Travel');
+        $this->get('/admin/clients?status=unknown')->assertSessionHasErrors('status');
+        $this->get('/admin/clients?sort=unsafe')->assertSessionHasErrors('sort');
     }
 
     public function test_staff_without_global_view_permission_sees_only_assigned_customers(): void
@@ -196,10 +310,15 @@ final class CustomerDirectoryTest extends TestCase
             ->get('/admin/clients')
             ->assertOk()
             ->assertSee('Assigned company')
+            ->assertSee('aria-label="Total customers: 1"', false)
             ->assertDontSee('Other company');
 
         $this->get('/admin/clients/client/'.$otherId)->assertForbidden();
-        $this->get('/admin/clients/client/'.$assignedId)->assertOk();
+        $this->get('/admin/clients/client/'.$assignedId)
+            ->assertOk()
+            ->assertDontSee('Invoices issued')
+            ->assertDontSee('Payments per month')
+            ->assertDontSee('Estimates');
     }
 
     public function test_staff_without_permission_or_assignment_cannot_open_customer_directory(): void

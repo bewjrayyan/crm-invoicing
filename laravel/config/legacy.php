@@ -18,6 +18,7 @@ return [
     ],
     'goals' => [
         'record_writes_enabled' => env('GOAL_RECORD_WRITES_ENABLED', false),
+        'notification_delivery_enabled' => env('GOALS_NOTIFICATION_DELIVERY_ENABLED', false),
     ],
     'customers' => [
         'contact_writes_enabled' => env('CUSTOMER_CONTACT_WRITES_ENABLED', false),

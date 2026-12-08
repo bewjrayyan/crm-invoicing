@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ $number }}</title>
+    <style>
+        @page { margin: 18mm 16mm; }
+        body { margin: 0; color: #273244; font-family: DejaVu Sans, sans-serif; font-size: 9pt; line-height: 1.45; }
+        h1 { margin: 0; color: #2563eb; font-size: 20pt; }
+        h2 { margin: 0 0 7px; font-size: 11pt; }
+        p { margin: 3px 0; }
+        .muted { color: #64748b; }
+        .header, .addresses, .items, .totals { width: 100%; border-collapse: collapse; }
+        .header { margin-bottom: 24px; }
+        .header td { vertical-align: top; }
+        .header .right, .addresses .right { text-align: right; }
+        .status { display: inline-block; padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 3px; font-size: 8pt; }
+        .addresses { margin-bottom: 24px; }
+        .addresses td { width: 50%; vertical-align: top; }
+        .items th { padding: 8px 6px; border: 1px solid #e2e8f0; background: #f5f7fa; text-align: left; font-size: 8pt; }
+        .items td { padding: 9px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        .items .numeric { text-align: right; white-space: nowrap; }
+        .items .description, .items .taxes { color: #64748b; }
+        .items .description { white-space: pre-line; }
+        .items .taxes { font-size: 8pt; }
+        .totals { width: 43%; margin: 20px 0 24px auto; }
+        .totals td { padding: 7px 4px; border-bottom: 1px solid #e2e8f0; }
+        .totals td:last-child { text-align: right; white-space: nowrap; }
+        .totals .total { font-weight: bold; }
+        .content { margin: 18px 0; }
+        .content img { max-width: 100%; }
+        .block { padding-top: 12px; margin-top: 14px; border-top: 1px solid #e2e8f0; page-break-inside: avoid; }
+    </style>
+</head>
+<body>
+    <table class="header"><tr><td><h1>{{ $number }}</h1><p class="muted">Proposal</p></td><td class="right"><span class="status">{{ $presentation->proposalStatus($proposal->status) }}</span></td></tr></table>
+    <table class="addresses"><tr>
+        <td><h2>{{ $company['invoice_company_name'] ?? config('app.name') }}</h2>
+            @foreach (['invoice_company_address', 'invoice_company_city', 'invoice_company_postal_code', 'invoice_company_phonenumber'] as $option)
+                @if (! empty($company[$option]))<p>{{ $presentation->plainText($company[$option]) }}</p>@endif
+            @endforeach
+            @if (! empty($company['company_vat']))<p>VAT: {{ $presentation->plainText($company['company_vat']) }}</p>@endif
+        </td>
+        <td class="right"><h2>Prepared For</h2><p><strong>{{ $proposal->proposal_to ?: 'Customer' }}</strong></p>
+            <p><strong>Date:</strong> {{ $proposal->date?->format('d-m-Y') ?: '—' }}</p>
+            @if ($proposal->open_till)<p><strong>Open Until:</strong> {{ $proposal->open_till->format('d-m-Y') }}</p>@endif
+            @if ($proposal->subject)<p><strong>Subject:</strong> {{ $proposal->subject }}</p>@endif
+        </td>
+    </tr></table>
+    @if ($safeContent)<div class="content">{!! $safeContent !!}</div>@endif
+    <table class="items">
+        <thead><tr><th style="width: 5%">#</th><th>Item</th><th class="numeric" style="width: 13%">Qty</th><th class="numeric" style="width: 17%">Rate</th><th class="numeric" style="width: 20%">Amount</th></tr></thead>
+        <tbody>
+        @forelse ($proposal->items as $item)
+            <tr><td>{{ $loop->iteration }}</td><td><strong>{{ $presentation->plainText($item->description) }}</strong>
+                @if ($item->long_description)<p class="description">{{ $presentation->plainText($item->long_description) }}</p>@endif
+                @if ($item->taxes->isNotEmpty())<p class="taxes">@foreach ($item->taxes as $tax){{ $tax->taxname }} ({{ $tax->taxrate }}%)@unless ($loop->last), @endunless @endforeach</p>@endif
+            </td><td class="numeric">{{ $item->qty }}{{ $item->unit ? ' '.$item->unit : '' }}</td><td class="numeric">{{ $presentation->money($currency, (string) $item->rate, $removeZeroDecimals) }}</td><td class="numeric">{{ $presentation->money($currency, $presentation->lineTotal($item), $removeZeroDecimals) }}</td></tr>
+        @empty
+            <tr><td colspan="5">No items.</td></tr>
+        @endforelse
+        </tbody>
+    </table>
+    <table class="totals">
+        <tr><td>Sub Total</td><td>{{ $presentation->money($currency, (string) $proposal->subtotal, $removeZeroDecimals) }}</td></tr>
+        @if ((float) $proposal->total_tax !== 0.0)<tr><td>Tax</td><td>{{ $presentation->money($currency, (string) $proposal->total_tax, $removeZeroDecimals) }}</td></tr>@endif
+        <tr class="total"><td>Total</td><td>{{ $presentation->money($currency, (string) ($proposal->total ?? '0.00'), $removeZeroDecimals) }}</td></tr>
+    </table>
+</body>
+</html>

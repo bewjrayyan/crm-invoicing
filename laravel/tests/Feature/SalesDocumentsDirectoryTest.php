@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Application\Sales\SalesDocumentPresentation;
 use App\Models\Contact;
+use App\Models\SalesItem;
 use App\Models\Staff;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -154,7 +156,8 @@ final class SalesDocumentsDirectoryTest extends TestCase
         $this->grantContact($contact, 2);
         $this->get('/clients/estimates')->assertOk()->assertSee('EST-0041')->assertSee('EST-0042')
             ->assertDontSee('EST-0043');
-        $this->get('/clients/estimate/'.$visible)->assertOk()->assertSee('RM100.25');
+        $this->get('/clients/estimate/'.$visible)->assertOk()->assertSee('RM100.25')
+            ->assertSee('View PDF')->assertSee('Download PDF');
         $this->get('/clients/estimate/'.$other)->assertNotFound();
         DB::connection('legacy')->table('options')->insert([
             'name' => 'exclude_estimate_from_client_area_with_draft_status', 'value' => '1',
@@ -162,6 +165,49 @@ final class SalesDocumentsDirectoryTest extends TestCase
         $this->get('/clients/estimates')->assertOk()->assertDontSee('EST-0042');
         $this->get('/clients/estimates/1')->assertOk()->assertDontSee('EST-0042');
         $this->get('/clients/estimate/'.$draft)->assertNotFound();
+    }
+
+    public function test_customer_can_download_only_owned_estimate_pdf(): void
+    {
+        $estimate = $this->estimate(51, 1);
+        $other = $this->estimate(52, 1);
+        DB::connection('legacy')->table('estimates')->where('id', $other)->update(['clientid' => 2]);
+        DB::connection('legacy')->table('itemable')->insert([
+            'rel_id' => $estimate,
+            'rel_type' => 'estimate',
+            'description' => 'Consulting services',
+            'qty' => '1.00',
+            'rate' => '100.25',
+            'item_order' => 1,
+        ]);
+        $contact = $this->customerContact();
+        $this->grantContact($contact, 2);
+
+        $response = $this->actingAs($contact, 'client')->get('/clients/estimate/'.$estimate.'/pdf')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="EST-0051.pdf"')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+        $this->assertGreaterThan(1000, strlen((string) $response->getContent()));
+        $this->get('/clients/estimate/'.$other.'/pdf')->assertNotFound();
+        $this->get('/clients/estimate/'.$estimate.'/pdf?download=1')
+            ->assertHeader('Content-Disposition', 'attachment; filename="EST-0051.pdf"');
+    }
+
+    public function test_sales_document_pdf_line_totals_round_using_integer_cents(): void
+    {
+        $presentation = new SalesDocumentPresentation;
+        $positive = new SalesItem;
+        $positive->setAttribute('rate', '0.01');
+        $positive->setAttribute('qty', '0.50');
+        $negative = new SalesItem;
+        $negative->setAttribute('rate', '-0.01');
+        $negative->setAttribute('qty', '0.50');
+
+        $this->assertSame('0.01', $presentation->lineTotal($positive));
+        $this->assertSame('-0.01', $presentation->lineTotal($negative));
     }
 
     public function test_customer_proposals_include_linked_lead_but_never_other_customers(): void
@@ -187,6 +233,13 @@ final class SalesDocumentsDirectoryTest extends TestCase
             ->assertSee('Lead proposal')->assertDontSee('Private proposal')->assertSee('Draft proposal');
         $this->get('/clients/proposal/'.$customerProposal)->assertOk()
             ->assertDontSee('<script>Unsafe</script>', false);
+        $pdf = $this->get('/clients/proposal/'.$customerProposal.'/pdf')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="PRO-0001.pdf"')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+        $this->get('/clients/proposal/'.$otherProposal.'/pdf')->assertNotFound();
         $this->get('/clients/proposal/'.$otherProposal)->assertNotFound();
         DB::connection('legacy')->table('options')->insert([
             'name' => 'exclude_proposal_from_client_area_with_draft_status', 'value' => '1',

@@ -147,7 +147,7 @@ A hook or listener may be cut over only when:
 
 ## First implementation slice
 
-The first slice should be **Goals notification after cron**. It is smaller than Surveys and operationally safer than Backup. Implement it as a Laravel scheduled command that dispatches an idempotent job, compare its candidate recipients against legacy output in shadow/read-only mode, then transfer ownership with a feature flag.
+The Goals notification slice now has a read-only candidate report and an opt-in Laravel delivery command. Delivery writes legacy-compatible inbox rows and the goal's `notified` flag in one locked transaction; the CodeIgniter `after_cron_run` consumer yields only when the shared `goals_notification_owner` option is explicitly set to `laravel`. Laravel scheduling is disabled by default and requires the delivery switch plus global clone write gates. Notification hooks, Pusher delivery, custom module goal types, real-MySQL concurrency evidence, and a deliberate clone-only ownership transfer remain before cutover.
 
-Do not send real notifications during shadow mode.
+Do not enable real delivery during shadow mode.
 

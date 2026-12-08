@@ -9,6 +9,7 @@ use App\Notifications\LegacyPasswordResetNotification;
 use App\Notifications\PasswordChangedNotification;
 use App\Notifications\StaffTwoFactorCodeNotification;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -362,15 +363,244 @@ class LegacyAuthenticationTest extends TestCase
         $admin = $this->createStaff(['admin' => true]);
         $this->actingAs($admin, 'staff')->get('/admin')
             ->assertOk()
-            ->assertSee('of <strong>2</strong> records', false)
+            ->assertSee('Invoice status')
             ->assertSee('Visible Project')
-            ->assertSee('Draft</span><strong>1</strong>', false);
+            ->assertSee('Draft')
+            ->assertSee('Financial totals are unavailable');
 
         $staff = $this->createStaff(['email' => 'other@example.test']);
+        DB::connection('legacy')->table('staff_permissions')->insert([
+            ['staff_id' => $staff->getKey(), 'feature' => 'invoices', 'capability' => 'view'],
+            ['staff_id' => $staff->getKey(), 'feature' => 'customers', 'capability' => 'view'],
+        ]);
         $this->actingAs($staff, 'staff')->get('/admin')
             ->assertOk()
             ->assertDontSee('Visible Project')
-            ->assertDontSee('Invoices awaiting payment');
+            ->assertDontSee('Invoice status')
+            ->assertDontSee('Active customers');
+    }
+
+    public function test_admin_dashboard_uses_base_currency_and_applies_invoice_payments_and_credits(): void
+    {
+        $this->travelTo(Carbon::parse('2026-03-15 12:00:00', 'UTC'));
+
+        Schema::connection('legacy')->create('options', function (Blueprint $table): void {
+            $table->string('name')->primary();
+            $table->text('value')->nullable();
+        });
+        Schema::connection('legacy')->create('currencies', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('symbol');
+            $table->string('name');
+            $table->string('decimal_separator')->nullable();
+            $table->string('thousand_separator')->nullable();
+            $table->string('placement')->nullable();
+            $table->boolean('isdefault')->default(false);
+        });
+        Schema::connection('legacy')->create('invoices', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('clientid');
+            $table->unsignedInteger('number');
+            $table->date('date');
+            $table->date('duedate')->nullable();
+            $table->unsignedInteger('currency');
+            $table->decimal('total', 12, 2);
+            $table->unsignedInteger('status');
+        });
+        Schema::connection('legacy')->create('invoicepaymentrecords', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('invoiceid');
+            $table->decimal('amount', 12, 2);
+            $table->date('date');
+            $table->string('paymentmode')->nullable();
+        });
+        Schema::connection('legacy')->create('payment_modes', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+        });
+        Schema::connection('legacy')->create('credits', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('invoice_id');
+            $table->decimal('amount', 12, 2);
+        });
+        Schema::connection('legacy')->create('clients', function (Blueprint $table): void {
+            $table->increments('userid');
+            $table->string('company');
+            $table->boolean('active')->default(true);
+        });
+        Schema::connection('legacy')->create('leads_status', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->unsignedInteger('statusorder');
+        });
+        Schema::connection('legacy')->create('leads', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('status');
+            $table->boolean('junk')->default(false);
+            $table->boolean('lost')->default(false);
+            $table->dateTime('date_converted')->nullable();
+            $table->unsignedInteger('client_id')->default(0);
+        });
+        Schema::connection('legacy')->create('estimates', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('number');
+            $table->string('formatted_number')->nullable();
+            $table->date('date');
+            $table->unsignedInteger('clientid');
+            $table->unsignedInteger('status');
+        });
+        DB::connection('legacy')->table('options')->insert(['name' => 'default_timezone', 'value' => 'UTC']);
+        DB::connection('legacy')->table('currencies')->insert([
+            ['id' => 1, 'symbol' => 'RM', 'name' => 'Malaysian Ringgit', 'decimal_separator' => '.', 'thousand_separator' => ',', 'placement' => 'before', 'isdefault' => true],
+            ['id' => 2, 'symbol' => '$', 'name' => 'US Dollar', 'decimal_separator' => '.', 'thousand_separator' => ',', 'placement' => 'before', 'isdefault' => false],
+        ]);
+        DB::connection('legacy')->table('clients')->insert([
+            ['userid' => 11, 'company' => 'Acme Studio', 'active' => true],
+        ]);
+        DB::connection('legacy')->table('leads_status')->insert([
+            ['id' => 1, 'name' => 'New', 'statusorder' => 1],
+            ['id' => 2, 'name' => 'Qualified', 'statusorder' => 2],
+        ]);
+        DB::connection('legacy')->table('leads')->insert([
+            ['status' => 1, 'junk' => false, 'lost' => false, 'date_converted' => null, 'client_id' => 0],
+            ['status' => 2, 'junk' => false, 'lost' => false, 'date_converted' => '2026-03-10 12:00:00', 'client_id' => 11],
+            ['status' => 2, 'junk' => false, 'lost' => true, 'date_converted' => null, 'client_id' => 0],
+        ]);
+        DB::connection('legacy')->table('estimates')->insert([
+            ['number' => 701, 'formatted_number' => 'EST-0701', 'date' => '2026-03-14', 'clientid' => 11, 'status' => 2],
+            ['number' => 702, 'formatted_number' => 'EST-0702', 'date' => '2026-03-13', 'clientid' => 11, 'status' => 4],
+            ['number' => 703, 'formatted_number' => 'EST-0703', 'date' => '2025-12-01', 'clientid' => 11, 'status' => 5],
+        ]);
+        DB::connection('legacy')->table('payment_modes')->insert([
+            ['id' => 1, 'name' => 'Bank transfer'],
+            ['id' => 2, 'name' => 'Card'],
+        ]);
+        DB::connection('legacy')->table('activity_log')->insert([
+            ['description' => 'Invoice payment recorded', 'date' => '2026-03-14 09:00:00'],
+        ]);
+        DB::connection('legacy')->table('invoices')->insert([
+            ['id' => 1, 'clientid' => 11, 'number' => 501, 'date' => '2026-03-03', 'duedate' => '2026-03-10', 'currency' => 1, 'total' => 100, 'status' => 3],
+            ['id' => 2, 'clientid' => 11, 'number' => 502, 'date' => '2026-02-03', 'duedate' => '2026-03-01', 'currency' => 1, 'total' => 200, 'status' => 1],
+            ['id' => 3, 'clientid' => 11, 'number' => 503, 'date' => '2026-03-05', 'duedate' => '2026-03-20', 'currency' => 2, 'total' => 900, 'status' => 1],
+            ['id' => 4, 'clientid' => 11, 'number' => 504, 'date' => '2026-03-06', 'duedate' => '2026-03-20', 'currency' => 1, 'total' => 1000, 'status' => 6],
+            ['id' => 5, 'clientid' => 11, 'number' => 505, 'date' => '2026-03-07', 'duedate' => '2026-03-20', 'currency' => 1, 'total' => 500, 'status' => 5],
+            ['id' => 6, 'clientid' => 11, 'number' => 506, 'date' => '2025-11-01', 'duedate' => '2025-11-01', 'currency' => 1, 'total' => 50, 'status' => 4],
+        ]);
+        DB::connection('legacy')->table('invoicepaymentrecords')->insert([
+            ['invoiceid' => 1, 'amount' => 30, 'date' => '2026-03-04', 'paymentmode' => '1'],
+            ['invoiceid' => 2, 'amount' => 100, 'date' => '2026-02-10', 'paymentmode' => '2'],
+        ]);
+        DB::connection('legacy')->table('credits')->insert([
+            ['invoice_id' => 1, 'amount' => 20],
+            ['invoice_id' => 2, 'amount' => 25],
+        ]);
+
+        $this->actingAs($this->createStaff(['admin' => true]), 'staff')->get('/admin')
+            ->assertOk()
+            ->assertSee('RM100.00')
+            ->assertSee('RM30.00')
+            ->assertSee('RM175.00')
+            ->assertSee('RM125.00')
+            ->assertSee('Invoice #506')
+            ->assertSee('Acme Studio')
+            ->assertSee('Estimate status')
+            ->assertSee('EST-0701')
+            ->assertSee('EST-0702')
+            ->assertSee('Sent')
+            ->assertDontSee('Contract status')
+            ->assertDontSee('Spring renewal')
+            ->assertSee('Lead pipeline')
+            ->assertSee('New')
+            ->assertSee('Bank transfer')
+            ->assertSee('Card')
+            ->assertSee('Invoice payment recorded')
+            ->assertDontSee('RM1,000.00')
+            ->assertDontSee('$900.00');
+    }
+
+    public function test_dashboard_displays_only_visible_unnotified_goal_progress(): void
+    {
+        Schema::connection('legacy')->create('options', function (Blueprint $table): void {
+            $table->string('name')->primary();
+            $table->text('value')->nullable();
+        });
+        Schema::connection('legacy')->create('goals', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('goal_type');
+            $table->unsignedInteger('staff_id')->default(0);
+            $table->unsignedInteger('contract_type')->default(0);
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->unsignedInteger('achievement');
+            $table->boolean('notified')->default(false);
+            $table->boolean('notify_when_achieve')->default(false);
+            $table->boolean('notify_when_fail')->default(false);
+            $table->string('subject');
+        });
+        Schema::connection('legacy')->create('invoicepaymentrecords', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->date('date');
+            $table->decimal('amount', 12, 2);
+            $table->unsignedInteger('invoiceid');
+        });
+        Schema::connection('legacy')->create('leads', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->date('date_converted');
+            $table->unsignedInteger('status');
+            $table->unsignedInteger('assigned')->default(0);
+            $table->unsignedInteger('addedfrom')->default(0);
+        });
+        Schema::connection('legacy')->create('clients', function (Blueprint $table): void {
+            $table->increments('userid');
+            $table->unsignedInteger('leadid')->nullable();
+            $table->date('datecreated');
+            $table->unsignedInteger('addedfrom')->default(0);
+        });
+
+        DB::connection('legacy')->table('options')->insert(['name' => 'default_timezone', 'value' => 'UTC']);
+        DB::connection('legacy')->table('invoicepaymentrecords')->insert([
+            'date' => '2026-03-10',
+            'amount' => 50,
+            'invoiceid' => 1,
+        ]);
+        $leadId = DB::connection('legacy')->table('leads')->insertGetId([
+            'date_converted' => '2026-03-11',
+            'status' => 1,
+        ]);
+        DB::connection('legacy')->table('clients')->insert([
+            ['leadid' => $leadId, 'datecreated' => '2026-03-11'],
+            ['leadid' => null, 'datecreated' => '2026-03-12'],
+        ]);
+
+        DB::connection('legacy')->table('goals')->insert([
+            ['goal_type' => 1, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 100, 'notified' => false, 'subject' => 'Invoice <goal>'],
+            ['goal_type' => 2, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 2, 'notified' => false, 'subject' => 'Lead goal'],
+            ['goal_type' => 4, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 4, 'notified' => false, 'subject' => 'Customer goal'],
+            ['goal_type' => 5, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 2, 'notified' => false, 'subject' => 'Contract goal'],
+            ['goal_type' => 6, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 2, 'notified' => false, 'subject' => 'Estimate goal'],
+            ['goal_type' => 99, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 2, 'notified' => false, 'subject' => 'Unsupported goal'],
+            ['goal_type' => 4, 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'achievement' => 2, 'notified' => true, 'subject' => 'Notified goal'],
+        ]);
+
+        $staff = $this->createStaff();
+        DB::connection('legacy')->table('staff_permissions')->insert([
+            ['staff_id' => $staff->getKey(), 'feature' => 'invoices', 'capability' => 'view'],
+            ['staff_id' => $staff->getKey(), 'feature' => 'customers', 'capability' => 'view'],
+        ]);
+
+        $this->actingAs($staff, 'staff')->get('/admin')
+            ->assertOk()
+            ->assertSee('Goals')
+            ->assertSee('Total income')
+            ->assertSee('Converted leads')
+            ->assertSee('New customers including lead conversions')
+            ->assertSee('Invoice &lt;goal&gt;', false)
+            ->assertSee('50.00%', false)
+            ->assertDontSee('Contract goal')
+            ->assertDontSee('Estimate goal')
+            ->assertDontSee('Unsupported goal')
+            ->assertDontSee('Notified goal')
+            ->assertDontSee(route('staff.goals.index'), false);
     }
 
     public function test_malformed_legacy_hash_is_rejected_without_an_internal_server_error(): void

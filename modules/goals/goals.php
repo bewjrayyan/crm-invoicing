@@ -94,6 +94,10 @@ function goals_permissions()
 
 function goals_notification()
 {
+    if (get_option('goals_notification_owner') === 'laravel') {
+        return;
+    }
+
     $CI = &get_instance();
     $CI->load->model('goals/goals_model');
     $goals = $CI->goals_model->get('', true);
