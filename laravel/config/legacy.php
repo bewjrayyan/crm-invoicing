@@ -16,6 +16,9 @@ return [
         'read_only' => env('LEGACY_DB_READ_ONLY', true),
         'writes_enabled' => env('LEGACY_WRITES_ENABLED', false),
     ],
+    'goals' => [
+        'record_writes_enabled' => env('GOAL_RECORD_WRITES_ENABLED', false),
+    ],
     'customers' => [
         'contact_writes_enabled' => env('CUSTOMER_CONTACT_WRITES_ENABLED', false),
         'address_writes_enabled' => env('CUSTOMER_ADDRESS_WRITES_ENABLED', false),

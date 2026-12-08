@@ -39,6 +39,7 @@
         ['label' => 'Leads', 'icon' => 'leads', 'route' => 'staff.leads.index', 'active' => 'staff.leads.*', 'visible' => ! $staff?->is_not_staff],
         ['label' => 'Estimate Request', 'icon' => 'estimate', 'route' => 'staff.estimate-requests.index', 'active' => 'staff.estimate-requests.*', 'visible' => $staff?->canPerform('view', 'estimate_request') || $staff?->canPerform('view_own', 'estimate_request')],
         ['label' => 'Knowledge Base', 'icon' => 'knowledge', 'route' => 'staff.knowledge-base.articles.index', 'active' => 'staff.knowledge-base.*', 'visible' => $staff?->canPerform('view', 'knowledge_base')],
+        ['label' => 'Goals', 'icon' => 'tasks', 'route' => 'staff.goals.index', 'active' => 'staff.goals.*', 'visible' => $staff?->canPerform('view', 'goals')],
         ['label' => 'Utilities', 'icon' => 'utilities', 'route' => null, 'active' => null, 'visible' => true],
         ['label' => 'Reports', 'icon' => 'reports', 'route' => null, 'active' => null, 'visible' => true],
     ];

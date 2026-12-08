@@ -165,6 +165,19 @@ final class GoalsNotificationCandidatesTest extends TestCase
         $this->assertSame(300.0, $report[8]['total']);
     }
 
+    public function test_deadline_comparison_uses_the_evaluation_timezone(): void
+    {
+        $this->goal(['achievement' => 1, 'end_date' => '2026-12-08']);
+        DB::connection('legacy')->table('clients')->insert([
+            'datecreated' => '2026-12-04 10:00:00', 'leadid' => null, 'addedfrom' => 0,
+        ]);
+        $report = app(GoalNotificationCandidateReport::class);
+        $today = CarbonImmutable::parse('2026-12-08', 'Asia/Kuala_Lumpur');
+        $this->assertSame('notify_success', $report->forDate($today)[0]['decision']);
+        $this->goal(['achievement' => 2, 'end_date' => '2026-12-07']);
+        $this->assertSame('notify_failed', $report->forDate($today)[1]['decision']);
+    }
+
     public function test_command_rejects_invalid_evaluation_date(): void
     {
         $this->artisan('migration:goals-notification-candidates', ['--date' => '2026-02-30'])

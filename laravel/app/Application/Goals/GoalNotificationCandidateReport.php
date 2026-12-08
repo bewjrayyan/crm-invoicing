@@ -19,39 +19,45 @@ final class GoalNotificationCandidateReport
             ->where('notified', 0)
             ->orderBy('id')
             ->get()
-            ->map(function (object $goal) use ($date): array {
-                $total = $this->totalFor($goal);
-                $target = (float) $goal->achievement;
-
-                if ($total === null) {
-                    return $this->candidate($goal, null, $target, 0.0, 'unsupported_goal_type');
-                }
-
-                if ($total >= $target) {
-                    $percent = 100.0;
-                } elseif ($target === 0.0) {
-                    return $this->candidate($goal, $total, $target, 0.0, 'invalid_target');
-                } else {
-                    $percent = $total === 0.0 ? 0.0 : (float) number_format(($total * 100) / $target, 2, '.', '');
-                }
-
-                $endDate = CarbonImmutable::parse((string) $goal->end_date)->startOfDay();
-                $today = $date->startOfDay();
-                $decision = 'pending';
-
-                if ($percent >= 100 && $today->greaterThanOrEqualTo($endDate)) {
-                    $decision = (int) $goal->notify_when_achieve === 1
-                        ? 'notify_success'
-                        : 'mark_success_without_notification';
-                } elseif ($percent < 100 && $today->greaterThan($endDate)) {
-                    $decision = (int) $goal->notify_when_fail === 1
-                        ? 'notify_failed'
-                        : 'mark_failed_without_notification';
-                }
-
-                return $this->candidate($goal, $total, $target, $percent, $decision);
-            })
+            ->map(fn (object $goal): array => $this->forGoal($goal, $date))
             ->all();
+    }
+
+    /**
+     * @return array{goal_id: int, goal_type: int, total: float|null, target: float, percent: float, decision: string}
+     */
+    public function forGoal(object $goal, CarbonImmutable $date): array
+    {
+        $total = $this->totalFor($goal);
+        $target = (float) $goal->achievement;
+
+        if ($total === null) {
+            return $this->candidate($goal, null, $target, 0.0, 'unsupported_goal_type');
+        }
+
+        if ($total >= $target) {
+            $percent = 100.0;
+        } elseif ($target === 0.0) {
+            return $this->candidate($goal, $total, $target, 0.0, 'invalid_target');
+        } else {
+            $percent = $total === 0.0 ? 0.0 : (float) number_format(($total * 100) / $target, 2, '.', '');
+        }
+
+        $endDate = CarbonImmutable::parse((string) $goal->end_date, $date->getTimezone())->startOfDay();
+        $today = $date->startOfDay();
+        $decision = 'pending';
+
+        if ($percent >= 100 && $today->greaterThanOrEqualTo($endDate)) {
+            $decision = (int) $goal->notify_when_achieve === 1
+                ? 'notify_success'
+                : 'mark_success_without_notification';
+        } elseif ($percent < 100 && $today->greaterThan($endDate)) {
+            $decision = (int) $goal->notify_when_fail === 1
+                ? 'notify_failed'
+                : 'mark_failed_without_notification';
+        }
+
+        return $this->candidate($goal, $total, $target, $percent, $decision);
     }
 
     public function legacyToday(): CarbonImmutable

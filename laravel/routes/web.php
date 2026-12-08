@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\EstimateRequestFormController;
 use App\Http\Controllers\Admin\EstimateRequestStatusController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseDirectoryController;
+use App\Http\Controllers\Admin\GoalDirectoryController;
 use App\Http\Controllers\Admin\InvoiceDirectoryController;
 use App\Http\Controllers\Admin\InvoiceDraftController;
 use App\Http\Controllers\Admin\KnowledgeBaseArticleController;
@@ -281,6 +282,20 @@ Route::controller(EstimateRequestFormController::class)
         Route::put('/form/{form}', 'update')->middleware('legacy.writes')->name('update');
         Route::post('/form/{form}/fields', 'updateFields')->middleware('legacy.writes')->name('fields.update');
         Route::delete('/form/{form}', 'destroy')->middleware('legacy.writes')->name('destroy');
+    });
+
+Route::middleware('auth:staff')
+    ->prefix('admin/goals')
+    ->name('staff.goals.')
+    ->controller(GoalDirectoryController::class)
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/goal', 'create')->name('create');
+        Route::post('/goal', 'store')->middleware('legacy.writes')->name('store');
+        Route::get('/goal/{goal}/edit', 'edit')->whereNumber('goal')->name('edit');
+        Route::get('/goal/{goal}', 'show')->whereNumber('goal')->name('show');
+        Route::post('/goal/{goal}', 'update')->middleware('legacy.writes')->whereNumber('goal')->name('update');
+        Route::delete('/delete/{goal}', 'destroy')->middleware('legacy.writes')->whereNumber('goal')->name('destroy');
     });
 
 Route::controller(ContractDirectoryController::class)

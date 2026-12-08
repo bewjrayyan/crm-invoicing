@@ -9,11 +9,13 @@ use App\Models\InvoicePayment;
 use App\Models\Staff;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class InvoiceDirectoryTest extends TestCase
@@ -978,8 +980,10 @@ final class InvoiceDirectoryTest extends TestCase
         $this->get('/admin/invoices/list_invoices/'.$invoice)->assertForbidden();
     }
 
-    public function test_invoice_draft_creation_and_issue_are_separately_gated_and_keep_number_sequence(): void
+    #[DataProvider('invoiceIssueDates')]
+    public function test_invoice_draft_creation_and_issue_are_separately_gated_and_keep_number_sequence(string $today, int $expectedStatus): void
     {
+        $this->travelTo(Carbon::parse($today));
         config(['legacy.sales.invoice_drafts_enabled' => false, 'legacy.sales.invoice_issue_enabled' => false]);
         $staff = $this->staff(admin: true);
         $this->actingAs($staff, 'staff')->get('/admin/invoices/invoice')->assertStatus(503);
@@ -1009,9 +1013,18 @@ final class InvoiceDirectoryTest extends TestCase
             ->assertSessionHasNoErrors()->assertRedirect();
         $issued = DB::connection('legacy')->table('invoices')->find($draft->id);
         $this->assertSame('INV-0025', $issued->formatted_number);
-        $this->assertSame(1, (int) $issued->status);
+        $this->assertSame($expectedStatus, (int) $issued->status);
         $this->assertSame('26', DB::connection('legacy')->table('options')->where('name', 'next_invoice_number')->value('value'));
         $this->put('/admin/invoices/invoice/'.$draft->id, $data)->assertStatus(409);
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function invoiceIssueDates(): array
+    {
+        return [
+            'before due date' => ['2026-09-25 12:00:00', 1],
+            'after due date' => ['2026-12-08 12:00:00', 4],
+        ];
     }
 
     public function test_invoice_draft_rejects_invalid_customer_tax_and_unauthorized_staff(): void

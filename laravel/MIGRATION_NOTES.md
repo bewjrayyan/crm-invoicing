@@ -1,5 +1,13 @@
 # MediaCreative Laravel 13 Migration Notes
 
+## Goals management
+
+Laravel now serves `/admin/goals` and `/admin/goals/goal/{id}` with subject search, type/notification filters, pagination and escaped goal details. The original `goals:view` permission is required for all reads; `view_own` alone does not grant access. Detail progress reuses the existing read-only calculation for built-in types 1–8, including already-notified goals. Unknown module types remain visible without a fabricated total and cannot be changed through Laravel.
+
+Create/edit/delete use `GOAL_RECORD_WRITES_ENABLED=false` plus the global clone write gate and the corresponding legacy capability. They validate dates, positive integer targets (matching the legacy INT column), active staff, and contract types, and save the original columns with activity logs transactionally. Extending an already-notified goal beyond the legacy local current date resets `notified`, matching the CI workflow. Saving notification preferences requires explicit acknowledgement that Laravel sends no notifications. Delete requires a CSRF-protected DELETE request and explicit confirmation; the old mutating GET is unavailable. Notification dispatch, Pusher, module-defined goal types, dashboard widgets and scheduled ownership remain pending; leave the write switch off for production until clone-MySQL parity and those integrations are verified. No original database or scheduler was changed.
+
+The invoice issue test now fixes the clock and covers both unpaid and overdue publication, eliminating the previously date-dependent failure without changing production invoice behavior.
+
 ## Customer custom fields
 
 The Laravel customer profile now displays active `customers` custom fields from `customfields`/`customfieldsvalues` with plain-text, escaped output. Staff can edit supported field types at `/admin/clients/client/{id}/custom-fields/edit` only when `CUSTOMER_CUSTOM_FIELD_WRITES_ENABLED=true` and the global clone write gate is open. Admin-only fields are hidden from non-admin staff. The editor validates required fields, allowed options, dates, numbers, colours, and HTTP(S) links; it updates existing value rows or inserts new rows transactionally and fails closed if field definitions change or use unsupported types. Contact create/edit also handles active `contacts` custom fields in the same transaction when `CUSTOMER_CONTACT_WRITES_ENABLED=true`; no separate contact-field write switch is used. Legacy field-name translation/hooks, customer-create-time custom fields, and production MySQL parity remain pending. The switches default off.

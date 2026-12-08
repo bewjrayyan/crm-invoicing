@@ -231,7 +231,8 @@ Exit gate: record totals, filters, permissions, import/export, and activity logs
 - Customer Projects now has read-only Laravel list/overview, customer-visible private file downloads, milestones, tasks/detail, activity, discussions/comments, and project-scoped invoice, estimate, contract, proposal, and support-ticket lists. Every route checks Projects contact permission, customer ownership, per-project feature/view settings, and row-level visibility. Customer task writes, finance transactions, upload, notification, and custom hook parity is still pending.
 - Tasks, assignees, followers, comments, timers, and milestones
 - Tickets, departments, priorities, attachments, and email piping
-- Goals and surveys
+- Goals: Laravel now has a permission-gated directory/detail with progress for core types 1–8 and separately gated create/edit/delete (`GOAL_RECORD_WRITES_ENABLED=false`). Writes validate legacy fields and save activity logs transactionally; extending a processed deadline resets notification status. Notification delivery, module-defined types, dashboard widgets, scheduled ownership and clone-MySQL parity remain pending.
+- Surveys
 
 The current `Projects_model`, `Tasks_model`, `Tickets_model`, and cron integrations are large. Split commands from queries before route cutover.
 
