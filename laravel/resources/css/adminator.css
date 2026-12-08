@@ -854,7 +854,12 @@
 .mc-adminator .mc-customer-profile-tabs { display: flex; min-width: 0; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--border-soft); }
 .mc-adminator .mc-customer-profile-tabs a { display: inline-flex; min-height: 40px; flex: none; align-items: center; gap: 5px; padding: 0 7px; border-bottom: 2px solid transparent; color: var(--t-muted); font-size: 10px; text-decoration: none; white-space: nowrap; }
 .mc-adminator .mc-customer-profile-tabs a.is-active { border-bottom-color: var(--t-base); color: var(--t-base); }
+.mc-adminator .mc-customer-profile-tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .mc-adminator .mc-customer-profile-tabs span { display: inline-grid; min-width: 16px; height: 16px; place-items: center; padding: 0 4px; border-radius: 8px; background: var(--bg-hover); font-size: 9px; }
+.mc-adminator .mc-customer-profile-panels,
+.mc-adminator .mc-customer-profile-panel { min-width: 0; }
+.mc-adminator .mc-customer-profile-panel[hidden] { display: none; }
+.mc-adminator .mc-customer-profile-panel .mc-customer-panel-heading { align-items: flex-start; margin-bottom: 12px; }
 .mc-adminator .mc-customer-summary-details { scroll-margin-top: 20px; }
 .mc-adminator .mc-customer-overview-content { min-width: 0; padding: 18px; }
 .mc-adminator .mc-customer-overview { display: grid; min-width: 0; gap: 15px; }

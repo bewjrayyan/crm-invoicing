@@ -47,6 +47,53 @@ if (invoiceItems instanceof HTMLElement && invoiceItemTemplate instanceof HTMLTe
     });
 }
 
+const customerProfileTabs = document.querySelector('[data-customer-profile-tabs]');
+if (customerProfileTabs instanceof HTMLElement) {
+    const links = [...customerProfileTabs.querySelectorAll('a[role="tab"][href^="#customer-profile-"]')];
+    const panels = links.map((link) => document.querySelector(link.hash)).filter((panel) => panel instanceof HTMLElement);
+    const activateCustomerProfileTab = (hash) => {
+        const selected = links.find((link) => link.hash === hash) ?? links[0];
+        if (!selected) return;
+
+        links.forEach((link) => {
+            const active = link === selected;
+            link.classList.toggle('is-active', active);
+            link.setAttribute('aria-selected', String(active));
+            link.tabIndex = active ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+            panel.hidden = `#${panel.id}` !== selected.hash;
+        });
+    };
+
+    customerProfileTabs.addEventListener('click', (event) => {
+        const link = event.target.closest('a[role="tab"][href^="#customer-profile-"]');
+        if (!link) return;
+        event.preventDefault();
+        history.replaceState(null, '', link.hash);
+        activateCustomerProfileTab(link.hash);
+    });
+    customerProfileTabs.addEventListener('keydown', (event) => {
+        const currentIndex = links.indexOf(document.activeElement);
+        if (currentIndex < 0) return;
+
+        let nextIndex = currentIndex;
+        if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % links.length;
+        else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + links.length) % links.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = links.length - 1;
+        else return;
+
+        event.preventDefault();
+        const next = links[nextIndex];
+        history.replaceState(null, '', next.hash);
+        activateCustomerProfileTab(next.hash);
+        next.focus({ preventScroll: true });
+    });
+    window.addEventListener('hashchange', () => activateCustomerProfileTab(window.location.hash));
+    activateCustomerProfileTab(window.location.hash);
+}
+
 document.querySelectorAll('button[data-confirm]').forEach((button) => {
     button.addEventListener('click', (event) => {
         if (! window.confirm(button.dataset.confirm ?? 'Continue?')) event.preventDefault();
