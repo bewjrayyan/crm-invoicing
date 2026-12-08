@@ -1,5 +1,8 @@
 <x-admin-layout title="Proposal" :heading="$presentation->proposalNumber($proposal, $prefix, $padding)" description="Sales proposal details.">
     <a class="mc-customer-back" href="{{ route('staff.proposals.index') }}">← Proposals</a>
+    @if ($proposal->hash)
+        <a class="mc-customer-back" href="{{ route('public.sales.proposals.show', ['proposalId' => $proposal, 'hash' => $proposal->hash]) }}" target="_blank" rel="noopener">Open public link</a>
+    @endif
     <section class="mc-widget mc-customer-panel"><h2>{{ $proposal->subject ?: 'Proposal details' }}</h2><dl class="mc-customer-fields">
         @foreach ([
             'To' => $proposal->proposal_to ?: '—',

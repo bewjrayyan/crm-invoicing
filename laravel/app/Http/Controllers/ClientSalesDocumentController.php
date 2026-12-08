@@ -13,6 +13,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -122,6 +123,71 @@ final class ClientSalesDocumentController extends Controller
             'safeContent' => $purifier->purify((string) $proposal->content),
             'removeZeroDecimals' => $this->removeZeroDecimals(),
         ], $number, 'proposal-'.$proposal->getKey());
+    }
+
+    public function publicEstimate(
+        int $estimateId,
+        string $hash,
+        SalesDocumentPresentation $presentation
+    ): RedirectResponse|Response {
+        $contact = null;
+        if ($this->option('view_estimate_only_logged_in', '0') === '1' && ! auth('staff')->check()) {
+            /** @var Contact|null $contact */
+            $contact = auth('client')->user();
+            if ($contact === null) {
+                return redirect()->guest(route('client.login'));
+            }
+        }
+
+        $estimate = Estimate::query()->findOrFail($estimateId);
+        abort_unless(is_string($estimate->hash) && hash_equals($estimate->hash, $hash), 404);
+        if ($contact !== null) {
+            abort_unless($contact->active, 403);
+            abort_unless((int) $estimate->clientid === (int) $contact->userid, 404);
+        }
+
+        $this->loadEstimateDetails($estimate);
+
+        return response()->view('client.sales.show', [
+            'kind' => 'estimates',
+            'document' => $estimate,
+            'presentation' => $presentation,
+            'number' => $presentation->estimateNumber($estimate, $this->padding()),
+            'currency' => (int) $estimate->currency === 0
+                ? Currency::query()->where('isdefault', 1)->first()
+                : $estimate->currencyRecord,
+            'removeZeroDecimals' => $this->removeZeroDecimals(),
+            'safeContent' => null,
+            'publicShare' => true,
+        ])
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function publicProposal(
+        int $proposalId,
+        string $hash,
+        SalesDocumentPresentation $presentation,
+        LegacyHtmlPurifier $purifier
+    ): Response {
+        $proposal = Proposal::query()->findOrFail($proposalId);
+        abort_unless(is_string($proposal->hash) && hash_equals($proposal->hash, $hash), 404);
+        $this->loadProposalDetails($proposal);
+
+        return response()->view('client.sales.show', [
+            'kind' => 'proposals',
+            'document' => $proposal,
+            'presentation' => $presentation,
+            'number' => $presentation->proposalNumber($proposal, $this->option('proposal_number_prefix', 'PRO-'), $this->padding()),
+            'currency' => (int) $proposal->currency === 0
+                ? Currency::query()->where('isdefault', 1)->first()
+                : $proposal->currencyRecord,
+            'removeZeroDecimals' => $this->removeZeroDecimals(),
+            'safeContent' => $purifier->purify((string) $proposal->content),
+            'publicShare' => true,
+        ])
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     private function authorizedContact(Request $request, int $permissionId): Contact

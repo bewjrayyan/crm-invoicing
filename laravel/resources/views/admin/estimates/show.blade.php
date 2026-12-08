@@ -1,5 +1,8 @@
 <x-admin-layout title="Estimate" :heading="$presentation->estimateNumber($estimate, $padding)" description="Sales estimate details.">
     <a class="mc-customer-back" href="{{ route('staff.estimates.index') }}">← Estimates</a>
+    @if ($estimate->hash)
+        <a class="mc-customer-back" href="{{ route('public.sales.estimates.show', ['estimateId' => $estimate, 'hash' => $estimate->hash]) }}" target="_blank" rel="noopener">Open public link</a>
+    @endif
     <section class="mc-widget mc-customer-panel"><h2>Estimate details</h2><dl class="mc-customer-fields">
         @foreach ([
             'Customer' => $estimate->customer?->company ?: ($estimate->deleted_customer_name ?: 'Customer #'.$estimate->clientid),

@@ -63,6 +63,15 @@ Route::get('/', function () {
 Route::get('/migration/status', MigrationStatusController::class)
     ->name('migration.status');
 
+Route::controller(ClientSalesDocumentController::class)
+    ->name('public.sales.')
+    ->group(function (): void {
+        Route::get('/estimate/{estimateId}/{hash}', 'publicEstimate')
+            ->whereNumber('estimateId')->name('estimates.show');
+        Route::get('/proposal/{proposalId}/{hash}', 'publicProposal')
+            ->whereNumber('proposalId')->name('proposals.show');
+    });
+
 Route::controller(KnowledgeBaseController::class)
     ->prefix('knowledge-base')
     ->name('knowledge-base.')

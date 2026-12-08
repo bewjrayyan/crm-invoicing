@@ -52,6 +52,7 @@ final class SalesDocumentsDirectoryTest extends TestCase
         });
         Schema::connection('legacy')->create('estimates', function (Blueprint $table): void {
             $table->increments('id');
+            $table->string('hash')->nullable();
             $table->unsignedInteger('clientid');
             $table->unsignedInteger('currency');
             $table->unsignedInteger('addedfrom');
@@ -73,6 +74,7 @@ final class SalesDocumentsDirectoryTest extends TestCase
         });
         Schema::connection('legacy')->create('proposals', function (Blueprint $table): void {
             $table->increments('id');
+            $table->string('hash')->nullable();
             $table->string('subject')->nullable();
             $table->text('content')->nullable();
             $table->string('proposal_to')->nullable();
@@ -252,6 +254,78 @@ final class SalesDocumentsDirectoryTest extends TestCase
         $this->get('/clients/proposals')->assertForbidden();
     }
 
+    public function test_estimate_and_proposal_hash_links_are_read_only_public_views(): void
+    {
+        $estimate = $this->estimate(61, 1);
+        $proposal = $this->proposal('Shared proposal', 1);
+        DB::connection('legacy')->table('estimates')->where('id', $estimate)->update([
+            'hash' => '0123456789abcdef0123456789abcdef',
+        ]);
+        DB::connection('legacy')->table('proposals')->where('id', $proposal)->update([
+            'hash' => 'fedcba9876543210fedcba9876543210',
+        ]);
+
+        $this->get('/estimate/'.$estimate.'/0123456789abcdef0123456789abcdef')
+            ->assertOk()
+            ->assertSee('EST-0061')
+            ->assertDontSee('All estimates')
+            ->assertDontSee('View PDF')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/proposal/'.$proposal.'/fedcba9876543210fedcba9876543210')
+            ->assertOk()
+            ->assertSee('Shared proposal')
+            ->assertDontSee('All proposals')
+            ->assertDontSee('View PDF')
+            ->assertDontSee('<script>Unsafe</script>', false)
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/estimate/'.$estimate.'/invalid')->assertNotFound();
+        $this->get('/proposal/'.$proposal.'/invalid')->assertNotFound();
+        $this->assertSame(2, DB::connection('legacy')->table('estimates')->where('id', $estimate)->value('status'));
+        $this->assertSame(1, DB::connection('legacy')->table('proposals')->where('id', $proposal)->value('status'));
+    }
+
+    public function test_public_estimate_link_honors_legacy_login_and_customer_ownership_option(): void
+    {
+        $estimate = $this->estimate(62, 1);
+        $hash = '1234567890abcdef1234567890abcdef';
+        DB::connection('legacy')->table('estimates')->where('id', $estimate)->update(['hash' => $hash]);
+        DB::connection('legacy')->table('options')->insert([
+            'name' => 'view_estimate_only_logged_in',
+            'value' => '1',
+        ]);
+
+        $this->get('/estimate/'.$estimate.'/'.$hash)->assertRedirect(route('client.login'));
+        $this->get('/estimate/'.$estimate.'/incorrect-hash')->assertRedirect(route('client.login'));
+
+        $contact = $this->customerContact();
+        $this->actingAs($contact, 'client')->get('/estimate/'.$estimate.'/'.$hash)->assertOk();
+
+        $otherContact = $this->customerContact(2);
+        $this->actingAs($otherContact, 'client')->get('/estimate/'.$estimate.'/'.$hash)->assertNotFound();
+    }
+
+    public function test_authorized_staff_details_expose_existing_public_hash_links(): void
+    {
+        $staff = $this->staff();
+        $this->permission($staff, 'estimates', 'view');
+        $this->permission($staff, 'proposals', 'view');
+        $estimate = $this->estimate(63, $staff->getKey());
+        $proposal = $this->proposal('Staff share link', $staff->getKey());
+        $estimateHash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        $proposalHash = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        DB::connection('legacy')->table('estimates')->where('id', $estimate)->update(['hash' => $estimateHash]);
+        DB::connection('legacy')->table('proposals')->where('id', $proposal)->update(['hash' => $proposalHash]);
+
+        $this->actingAs($staff, 'staff')->get('/admin/estimates/list_estimates/'.$estimate)
+            ->assertOk()
+            ->assertSee(route('public.sales.estimates.show', ['estimateId' => $estimate, 'hash' => $estimateHash]), false);
+        $this->get('/admin/proposals/list_proposals/'.$proposal)
+            ->assertOk()
+            ->assertSee(route('public.sales.proposals.show', ['proposalId' => $proposal, 'hash' => $proposalHash]), false);
+    }
+
     public function test_proposal_visibility_and_escaped_content(): void
     {
         $staff = $this->staff();
@@ -330,7 +404,7 @@ final class SalesDocumentsDirectoryTest extends TestCase
         return Staff::query()->findOrFail($id);
     }
 
-    private function customerContact(): Contact
+    private function customerContact(int $customerId = 1): Contact
     {
         if (! Schema::connection('legacy')->hasTable('contacts')) {
             Schema::connection('legacy')->create('contacts', function (Blueprint $table): void {
@@ -347,7 +421,7 @@ final class SalesDocumentsDirectoryTest extends TestCase
             });
         }
         $id = DB::connection('legacy')->table('contacts')->insertGetId([
-            'userid' => 1, 'firstname' => 'Client', 'lastname' => 'Contact',
+            'userid' => $customerId, 'firstname' => 'Client', 'lastname' => 'Contact',
             'email' => uniqid('sales-client', true).'@example.test', 'active' => 1,
         ]);
 
