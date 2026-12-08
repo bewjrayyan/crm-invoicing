@@ -17,6 +17,9 @@
         || (\Illuminate\Support\Facades\Schema::connection('legacy')->hasTable('options')
             && \App\Models\LegacyOption::query()->where('name', 'allow_staff_view_proposals_assigned')->value('value') === '1');
     $canSeeCreditNotes = $staff?->canPerform('view', 'credit_notes') || $staff?->canPerform('view_own', 'credit_notes');
+    $notificationNewCount = $staff && \Illuminate\Support\Facades\Schema::connection('legacy')->hasTable('notifications')
+        ? \Illuminate\Support\Facades\DB::connection('legacy')->table('notifications')->where('touserid', $staff->getKey())->where('isread', 0)->count()
+        : 0;
     $salesNavigation = [
         ['Invoices', 'staff.invoices.index', $canSeeInvoices],
         ['Payments', 'staff.payments.index', $canSeePayments],
@@ -100,7 +103,7 @@
     <div class="mc-app-main main">
     <header class="mc-topbar d-topbar">
         <div class="crumbs"><button type="button" class="mc-menu-toggle hamburger" aria-label="Toggle menu" aria-controls="admin-sidebar" aria-expanded="false" data-admin-menu-toggle><x-admin-icon name="menu" /></button><span>Workspace</span><span class="sep" aria-hidden="true">›</span><span class="current">{{ $title }}</span></div>
-        <div class="mc-top-actions topbar-actions"><div class="mc-top-search cmd" aria-hidden="true"><x-admin-icon name="search" /><span>Search...</span></div><a class="mc-top-action icon-btn" href="{{ route('staff.announcements.index') }}" aria-label="Announcements"><x-admin-icon name="notifications" /></a><a class="mc-top-action icon-btn" href="{{ route('staff.tasks.index') }}" aria-label="Tasks"><x-admin-icon name="tasks" /></a><span class="mc-top-avatar avatar" title="{{ trim(($staff?->firstname ?? '').' '.($staff?->lastname ?? '')) }}">{{ mb_strtoupper(mb_substr($staff?->firstname ?? 'A', 0, 1)) }}</span></div>
+        <div class="mc-top-actions topbar-actions"><div class="mc-top-search cmd" aria-hidden="true"><x-admin-icon name="search" /><span>Search...</span></div><a class="mc-top-action icon-btn" href="{{ route('staff.notifications.index') }}" aria-label="Notifications{{ $notificationNewCount ? ', '.$notificationNewCount.' new' : '' }}"><x-admin-icon name="notifications" />@if ($notificationNewCount)<span class="mc-notification-count" aria-hidden="true">{{ $notificationNewCount > 99 ? '99+' : $notificationNewCount }}</span>@endif</a><a class="mc-top-action icon-btn" href="{{ route('staff.tasks.index') }}" aria-label="Tasks"><x-admin-icon name="tasks" /></a><span class="mc-top-avatar avatar" title="{{ trim(($staff?->firstname ?? '').' '.($staff?->lastname ?? '')) }}">{{ mb_strtoupper(mb_substr($staff?->firstname ?? 'A', 0, 1)) }}</span></div>
     </header>
     <main id="main-content" class="mc-main">
         @unless ($dashboard)

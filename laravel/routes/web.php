@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\LeadConversionController;
 use App\Http\Controllers\Admin\LeadDirectoryController;
 use App\Http\Controllers\Admin\LeadRecordController;
 use App\Http\Controllers\Admin\LeadSetupController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PaymentDirectoryController;
 use App\Http\Controllers\Admin\PaymentModeController;
 use App\Http\Controllers\Admin\ProjectDirectoryController;
@@ -716,6 +717,23 @@ Route::controller(RoleController::class)
         Route::post('/role/{role}', 'update')->middleware('legacy.writes')->name('update');
         Route::delete('/delete/{role}', 'destroy')
             ->middleware(['staff.can:delete,roles', 'legacy.writes'])->name('destroy');
+    });
+
+Route::controller(NotificationController::class)
+    ->middleware('auth:staff')
+    ->prefix('admin')
+    ->name('staff.notifications.')
+    ->group(function (): void {
+        Route::get('/notifications', 'index')->name('index');
+        Route::post('/notifications/{notification}/read', 'read')
+            ->middleware('legacy.writes')->whereNumber('notification')->name('read');
+        Route::post('/misc/set_notifications_read', 'seen')->middleware('legacy.writes')->name('seen');
+        Route::post('/misc/set_notification_read_inline/{notification}', 'readInline')
+            ->middleware('legacy.writes')->whereNumber('notification')->name('read-inline');
+        Route::post('/misc/set_desktop_notification_read/{notification}', 'read')
+            ->middleware('legacy.writes')->whereNumber('notification')->name('read-desktop');
+        Route::post('/misc/mark_all_notifications_as_read_inline', 'readAll')
+            ->middleware('legacy.writes')->name('read-all');
     });
 
 Route::controller(AnnouncementController::class)
