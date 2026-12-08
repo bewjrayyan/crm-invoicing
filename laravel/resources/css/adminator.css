@@ -863,6 +863,21 @@
 .mc-adminator .mc-customer-summary-details { scroll-margin-top: 20px; }
 .mc-adminator .mc-customer-overview-content { min-width: 0; padding: 18px; }
 .mc-adminator .mc-customer-overview { display: grid; min-width: 0; gap: 15px; }
+.mc-adminator .mc-customer-document-tabpanel { min-width: 0; }
+.mc-adminator .mc-customer-document-tabpanel[hidden] { display: none; }
+.mc-adminator .mc-customer-document-heading { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.mc-adminator .mc-customer-document-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--t-base); font: 600 15px/1.35 var(--mc-font-heading); }
+.mc-adminator .mc-customer-document-heading > a { flex: none; color: var(--t-muted); font-size: 10px; text-decoration: none; }
+.mc-adminator .mc-customer-document-heading > a:hover { color: var(--primary); }
+.mc-adminator .mc-customer-document-list { display: grid; min-width: 0; gap: 8px; }
+.mc-adminator .mc-customer-document-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border-soft); border-radius: 5px; background: #fff; }
+.mc-adminator .mc-customer-document-row > div { display: grid; min-width: 0; gap: 4px; }
+.mc-adminator .mc-customer-document-name { overflow: hidden; color: var(--t-base); font-size: 11px; font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.mc-adminator .mc-customer-document-name:hover { color: var(--primary); }
+.mc-adminator .mc-customer-document-row small { color: var(--t-light); font-size: 9px; }
+.mc-adminator .mc-customer-document-status { flex: none; padding: 4px 7px; border-radius: 10px; background: var(--bg-hover); color: var(--t-muted); font-size: 9px; }
+.mc-adminator .mc-customer-document-empty { display: grid; min-height: 120px; place-items: center; margin: 0; padding: 18px; border: 1px dashed var(--border); border-radius: 5px; color: var(--t-light); font-size: 10px; text-align: center; }
+.mc-adminator .mc-customer-document-note { margin: 10px 0 0; color: var(--t-light); font-size: 9px; }
 .mc-adminator .mc-customer-overview-heading { display: flex; min-width: 0; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .mc-adminator .mc-customer-overview-heading h2 { margin: 0; color: var(--t-base); font: 600 15px/1.35 var(--mc-font-heading); }
 .mc-adminator .mc-customer-overview-heading > span { color: var(--t-light); font-size: 10px; white-space: nowrap; }

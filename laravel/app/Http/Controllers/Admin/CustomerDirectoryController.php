@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Application\Customers\CustomerCustomFields;
+use App\Application\Sales\InvoicePresentation;
+use App\Application\Sales\SalesDocumentPresentation;
 use App\Http\Controllers\Controller;
 use App\Models\Contract;
 use App\Models\Customer;
@@ -94,8 +96,13 @@ final class CustomerDirectoryController extends Controller
         ));
     }
 
-    public function show(Request $request, Customer $customer, CustomerCustomFields $customFields): View
-    {
+    public function show(
+        Request $request,
+        Customer $customer,
+        CustomerCustomFields $customFields,
+        InvoicePresentation $invoicePresentation,
+        SalesDocumentPresentation $salesDocumentPresentation,
+    ): View {
         /** @var Staff $staff */
         $staff = $request->user('staff');
         $this->authorizeDirectory($staff);
@@ -186,6 +193,51 @@ final class CustomerDirectoryController extends Controller
                 'payments' => $monthlyPayments[$key] ?? 0,
             ];
         });
+        $numberPadding = Schema::connection('legacy')->hasTable('options')
+            ? (int) (LegacyOption::query()->where('name', 'number_padding_prefixes')->value('value') ?? 4)
+            : 4;
+        $invoiceRecords = $invoiceQuery
+            ? (clone $invoiceQuery)
+                ->when(Schema::connection('legacy')->hasColumn('invoices', 'date'), fn (Builder $query) => $query->orderByDesc('date'))
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get()
+                ->map(fn (Invoice $invoice): array => [
+                    'id' => $invoice->getKey(),
+                    'number' => $invoicePresentation->number($invoice, $numberPadding) ?: 'Invoice #'.$invoice->getKey(),
+                    'date' => $invoice->date?->format('M j, Y'),
+                    'status' => $invoicePresentation->statusLabel($invoice),
+                ])
+            : collect();
+        $estimateRecords = $estimateQuery
+            ? (clone $estimateQuery)
+                ->when(Schema::connection('legacy')->hasColumn('estimates', 'date'), fn (Builder $query) => $query->orderByDesc('date'))
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get()
+                ->map(fn (Estimate $estimate): array => [
+                    'id' => $estimate->getKey(),
+                    'number' => $salesDocumentPresentation->estimateNumber($estimate, $numberPadding) ?: 'Estimate #'.$estimate->getKey(),
+                    'date' => $estimate->date?->format('M j, Y'),
+                    'expiryDate' => $estimate->expirydate?->format('M j, Y'),
+                    'status' => $salesDocumentPresentation->estimateStatus((int) $estimate->status),
+                ])
+            : collect();
+        $contractRecords = $contractQuery
+            ? (clone $contractQuery)
+                ->when(Schema::connection('legacy')->hasColumn('contracts', 'dateadded'), fn (Builder $query) => $query->orderByDesc('dateadded'))
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get()
+                ->map(fn (Contract $contract): array => [
+                    'id' => $contract->getKey(),
+                    'subject' => trim((string) $contract->subject) ?: 'Contract #'.$contract->getKey(),
+                    'date' => $contract->dateadded?->format('M j, Y') ?? $contract->datestart?->format('M j, Y'),
+                    'status' => $contract->trash
+                        ? 'Trashed'
+                        : ($contract->dateend && $contract->dateend->toDateString() < now()->toDateString() ? 'Expired' : 'Active'),
+                ])
+            : collect();
         $overview = [
             'contacts' => $customer->contacts->count(),
             'invoices' => $invoiceQuery ? (clone $invoiceQuery)->count() : 0,
@@ -200,6 +252,9 @@ final class CustomerDirectoryController extends Controller
             'hasInvoiceTrend' => $invoiceQuery && Schema::connection('legacy')->hasColumn('invoices', 'date'),
             'hasPaymentTrend' => $paymentQuery && Schema::connection('legacy')->hasColumn('invoicepaymentrecords', 'date'),
             'months' => $chartMonths,
+            'invoiceRecords' => $invoiceRecords,
+            'estimateRecords' => $estimateRecords,
+            'contractRecords' => $contractRecords,
         ];
         $fields = $customFields->fields($staff);
         $contactFields = $customFields->fields($staff, fieldTo: 'contacts');

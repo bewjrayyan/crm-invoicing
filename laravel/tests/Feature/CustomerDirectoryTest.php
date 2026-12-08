@@ -73,6 +73,9 @@ final class CustomerDirectoryTest extends TestCase
                 $table->increments('id');
                 $table->unsignedInteger('clientid');
                 $table->unsignedInteger('status')->default(1);
+                $table->string('prefix')->default('');
+                $table->unsignedInteger('number')->default(0);
+                $table->unsignedInteger('number_format')->default(1);
                 foreach (['billing', 'shipping'] as $prefix) {
                     $table->string($prefix.'_street', 200)->nullable();
                     $table->string($prefix.'_city', 100)->nullable();
@@ -83,16 +86,24 @@ final class CustomerDirectoryTest extends TestCase
             });
         }
         foreach (['invoices', 'estimates'] as $document) {
-            Schema::connection('legacy')->table($document, function (Blueprint $table): void {
+            Schema::connection('legacy')->table($document, function (Blueprint $table) use ($document): void {
                 $table->date('date')->nullable();
                 $table->unsignedInteger('addedfrom')->default(0);
                 $table->unsignedInteger('sale_agent')->default(0);
+                if ($document === 'estimates') {
+                    $table->date('expirydate')->nullable();
+                }
             });
         }
         Schema::connection('legacy')->create('contracts', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('client');
             $table->unsignedInteger('addedfrom')->default(0);
+            $table->string('subject')->nullable();
+            $table->dateTime('dateadded')->nullable();
+            $table->date('datestart')->nullable();
+            $table->date('dateend')->nullable();
+            $table->boolean('trash')->default(false);
         });
         Schema::connection('legacy')->create('invoicepaymentrecords', function (Blueprint $table): void {
             $table->increments('id');
@@ -205,6 +216,9 @@ final class CustomerDirectoryTest extends TestCase
             ->assertSee('href="#customer-profile-contacts"', false)
             ->assertSee('id="customer-profile-contacts"', false)
             ->assertDontSee('href="#contacts"', false)
+            ->assertSee('href="#customer-contracts-panel"', false)
+            ->assertSee('href="#customer-estimates-panel"', false)
+            ->assertSee('href="#customer-billing-panel"', false)
             ->assertSee('Billing & shipping')
             ->assertSee('mailto:team@example.test')
             ->assertSee('&lt;script&gt;Acme&lt;/script&gt;', false)
@@ -232,17 +246,17 @@ final class CustomerDirectoryTest extends TestCase
         $previousMonth = now()->subMonth()->startOfMonth()->toDateString();
 
         DB::connection('legacy')->table('invoices')->insert([
-            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
-            ['clientid' => $customerId, 'status' => 1, 'date' => $previousMonth, 'addedfrom' => $staff->getKey()],
-            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey(), 'prefix' => 'INV-', 'number' => 12, 'number_format' => 1],
+            ['clientid' => $customerId, 'status' => 1, 'date' => $previousMonth, 'addedfrom' => $staff->getKey(), 'prefix' => 'INV-', 'number' => 11, 'number_format' => 1],
+            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey(), 'prefix' => 'INV-', 'number' => 10, 'number_format' => 1],
         ]);
         DB::connection('legacy')->table('estimates')->insert([
-            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
-            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey()],
+            ['clientid' => $customerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey(), 'prefix' => 'EST-', 'number' => 7, 'number_format' => 1],
+            ['clientid' => $otherCustomerId, 'status' => 1, 'date' => $currentMonth, 'addedfrom' => $staff->getKey(), 'prefix' => 'EST-', 'number' => 8, 'number_format' => 1],
         ]);
         DB::connection('legacy')->table('contracts')->insert([
-            ['client' => $customerId, 'addedfrom' => $staff->getKey()],
-            ['client' => $otherCustomerId, 'addedfrom' => $staff->getKey()],
+            ['client' => $customerId, 'addedfrom' => $staff->getKey(), 'subject' => 'Annual Support', 'dateadded' => $currentMonth],
+            ['client' => $otherCustomerId, 'addedfrom' => $staff->getKey(), 'subject' => 'Other Agreement', 'dateadded' => $currentMonth],
         ]);
         DB::connection('legacy')->table('invoicepaymentrecords')->insert([
             ['invoiceid' => 1, 'amount' => 300, 'date' => $currentMonth],
@@ -256,6 +270,10 @@ final class CustomerDirectoryTest extends TestCase
             ->assertSee('aria-label="Contracts: 1"', false)
             ->assertSee('aria-label="Monthly payment record counts"', false)
             ->assertSee('aria-label="Monthly invoice counts"', false)
+            ->assertSee('INV-0012')
+            ->assertSee('EST-0007')
+            ->assertSee('Annual Support')
+            ->assertDontSee('Other Agreement')
             ->assertSee(now()->format('Y-m').': 1 payments', false)
             ->assertDontSee('999.00');
     }

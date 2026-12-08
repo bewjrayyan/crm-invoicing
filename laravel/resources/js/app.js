@@ -47,11 +47,11 @@ if (invoiceItems instanceof HTMLElement && invoiceItemTemplate instanceof HTMLTe
     });
 }
 
-const customerProfileTabs = document.querySelector('[data-customer-profile-tabs]');
-if (customerProfileTabs instanceof HTMLElement) {
-    const links = [...customerProfileTabs.querySelectorAll('a[role="tab"][href^="#customer-profile-"]')];
+const bindLocalTabs = (tabList) => {
+    if (!(tabList instanceof HTMLElement)) return;
+    const links = [...tabList.querySelectorAll('a[role="tab"][href^="#"]')];
     const panels = links.map((link) => document.querySelector(link.hash)).filter((panel) => panel instanceof HTMLElement);
-    const activateCustomerProfileTab = (hash) => {
+    const activateTab = (hash) => {
         const selected = links.find((link) => link.hash === hash) ?? links[0];
         if (!selected) return;
 
@@ -66,14 +66,14 @@ if (customerProfileTabs instanceof HTMLElement) {
         });
     };
 
-    customerProfileTabs.addEventListener('click', (event) => {
-        const link = event.target.closest('a[role="tab"][href^="#customer-profile-"]');
+    tabList.addEventListener('click', (event) => {
+        const link = event.target.closest('a[role="tab"][href^="#"]');
         if (!link) return;
         event.preventDefault();
         history.replaceState(null, '', link.hash);
-        activateCustomerProfileTab(link.hash);
+        activateTab(link.hash);
     });
-    customerProfileTabs.addEventListener('keydown', (event) => {
+    tabList.addEventListener('keydown', (event) => {
         const currentIndex = links.indexOf(document.activeElement);
         if (currentIndex < 0) return;
 
@@ -87,12 +87,14 @@ if (customerProfileTabs instanceof HTMLElement) {
         event.preventDefault();
         const next = links[nextIndex];
         history.replaceState(null, '', next.hash);
-        activateCustomerProfileTab(next.hash);
+        activateTab(next.hash);
         next.focus({ preventScroll: true });
     });
-    window.addEventListener('hashchange', () => activateCustomerProfileTab(window.location.hash));
-    activateCustomerProfileTab(window.location.hash);
-}
+    window.addEventListener('hashchange', () => activateTab(window.location.hash));
+    activateTab(window.location.hash);
+};
+
+document.querySelectorAll('[data-customer-profile-tabs], [data-customer-overview-tabs]').forEach(bindLocalTabs);
 
 document.querySelectorAll('button[data-confirm]').forEach((button) => {
     button.addEventListener('click', (event) => {

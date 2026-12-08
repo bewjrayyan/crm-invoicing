@@ -149,27 +149,27 @@
             </aside>
 
             <div class="mc-customer-main">
-                <nav class="mc-customer-tabs" aria-label="Customer overview">
-                    <a href="#customer-overview" class="is-active" aria-current="page">Overview</a>
+                <nav class="mc-customer-tabs" aria-label="Customer documents" role="tablist" data-customer-overview-tabs>
+                    <a id="customer-tab-overview" href="#customer-overview-panel" class="is-active" role="tab" aria-controls="customer-overview-panel" aria-selected="true">Overview</a>
                     @if ($overview['canViewContracts'])
-                        <a href="{{ route('staff.contracts.index', ['client_id' => $customer->getKey()]) }}">
+                        <a id="customer-tab-contracts" href="#customer-contracts-panel" role="tab" aria-controls="customer-contracts-panel" aria-selected="false" tabindex="-1">
                             Contracts <span>{{ number_format($overview['contracts']) }}</span>
                         </a>
                     @endif
                     @if ($overview['canViewEstimates'])
-                        <a href="{{ route('staff.estimates.index', ['client_id' => $customer->getKey()]) }}">
+                        <a id="customer-tab-estimates" href="#customer-estimates-panel" role="tab" aria-controls="customer-estimates-panel" aria-selected="false" tabindex="-1">
                             Estimates <span>{{ number_format($overview['estimates']) }}</span>
                         </a>
                     @endif
                     @if ($overview['canViewInvoices'])
-                        <a href="{{ route('staff.invoices.index', ['client_id' => $customer->getKey()]) }}">
+                        <a id="customer-tab-billing" href="#customer-billing-panel" role="tab" aria-controls="customer-billing-panel" aria-selected="false" tabindex="-1">
                             Billing <span>{{ number_format($overview['invoices']) }}</span>
                         </a>
                     @endif
                 </nav>
 
                 <div class="mc-customer-overview-content">
-                    <section id="customer-overview" class="mc-customer-overview">
+                    <section id="customer-overview-panel" class="mc-customer-document-tabpanel mc-customer-overview" role="tabpanel" aria-labelledby="customer-tab-overview" tabindex="0">
                         <header class="mc-customer-overview-heading">
                             <div>
                                 <span class="mc-customer-eyebrow">Customer account</span>
@@ -277,6 +277,90 @@
                             @endif
                         </div>
                     </section>
+
+                    @if ($overview['canViewContracts'])
+                        <section id="customer-contracts-panel" class="mc-customer-document-tabpanel" role="tabpanel" aria-labelledby="customer-tab-contracts" tabindex="0" hidden>
+                            <header class="mc-customer-document-heading">
+                                <div>
+                                    <span class="mc-customer-eyebrow">Customer documents</span>
+                                    <h2>Contracts <span class="mc-customer-count">{{ number_format($overview['contracts']) }}</span></h2>
+                                </div>
+                                <a href="{{ route('staff.contracts.index', ['client_id' => $customer->getKey()]) }}">View all</a>
+                            </header>
+                            <div class="mc-customer-document-list">
+                                @forelse ($overview['contractRecords'] as $record)
+                                    <article class="mc-customer-document-row">
+                                        <div>
+                                            <a class="mc-customer-document-name" href="{{ route('staff.contracts.show', $record['id']) }}">{{ $record['subject'] }}</a>
+                                            <small>{{ $record['date'] ?: 'No date recorded' }}</small>
+                                        </div>
+                                        <span class="mc-customer-document-status">{{ $record['status'] }}</span>
+                                    </article>
+                                @empty
+                                    <p class="mc-customer-document-empty">No contracts for this customer.</p>
+                                @endforelse
+                            </div>
+                            @if ($overview['contracts'] > $overview['contractRecords']->count())
+                                <p class="mc-customer-document-note">Showing the latest {{ $overview['contractRecords']->count() }} of {{ number_format($overview['contracts']) }} contracts.</p>
+                            @endif
+                        </section>
+                    @endif
+
+                    @if ($overview['canViewEstimates'])
+                        <section id="customer-estimates-panel" class="mc-customer-document-tabpanel" role="tabpanel" aria-labelledby="customer-tab-estimates" tabindex="0" hidden>
+                            <header class="mc-customer-document-heading">
+                                <div>
+                                    <span class="mc-customer-eyebrow">Customer documents</span>
+                                    <h2>Estimates <span class="mc-customer-count">{{ number_format($overview['estimates']) }}</span></h2>
+                                </div>
+                                <a href="{{ route('staff.estimates.index', ['client_id' => $customer->getKey()]) }}">View all</a>
+                            </header>
+                            <div class="mc-customer-document-list">
+                                @forelse ($overview['estimateRecords'] as $record)
+                                    <article class="mc-customer-document-row">
+                                        <div>
+                                            <a class="mc-customer-document-name" href="{{ route('staff.estimates.show', $record['id']) }}">{{ $record['number'] }}</a>
+                                            <small>{{ $record['date'] ?: 'No date recorded' }}{{ $record['expiryDate'] ? ' · Expires '.$record['expiryDate'] : '' }}</small>
+                                        </div>
+                                        <span class="mc-customer-document-status">{{ $record['status'] }}</span>
+                                    </article>
+                                @empty
+                                    <p class="mc-customer-document-empty">No estimates for this customer.</p>
+                                @endforelse
+                            </div>
+                            @if ($overview['estimates'] > $overview['estimateRecords']->count())
+                                <p class="mc-customer-document-note">Showing the latest {{ $overview['estimateRecords']->count() }} of {{ number_format($overview['estimates']) }} estimates.</p>
+                            @endif
+                        </section>
+                    @endif
+
+                    @if ($overview['canViewInvoices'])
+                        <section id="customer-billing-panel" class="mc-customer-document-tabpanel" role="tabpanel" aria-labelledby="customer-tab-billing" tabindex="0" hidden>
+                            <header class="mc-customer-document-heading">
+                                <div>
+                                    <span class="mc-customer-eyebrow">Customer documents</span>
+                                    <h2>Billing <span class="mc-customer-count">{{ number_format($overview['invoices']) }}</span></h2>
+                                </div>
+                                <a href="{{ route('staff.invoices.index', ['client_id' => $customer->getKey()]) }}">View all</a>
+                            </header>
+                            <div class="mc-customer-document-list">
+                                @forelse ($overview['invoiceRecords'] as $record)
+                                    <article class="mc-customer-document-row">
+                                        <div>
+                                            <a class="mc-customer-document-name" href="{{ route('staff.invoices.show', $record['id']) }}">{{ $record['number'] }}</a>
+                                            <small>{{ $record['date'] ?: 'No date recorded' }}</small>
+                                        </div>
+                                        <span class="mc-customer-document-status">{{ $record['status'] }}</span>
+                                    </article>
+                                @empty
+                                    <p class="mc-customer-document-empty">No invoices for this customer.</p>
+                                @endforelse
+                            </div>
+                            @if ($overview['invoices'] > $overview['invoiceRecords']->count())
+                                <p class="mc-customer-document-note">Showing the latest {{ $overview['invoiceRecords']->count() }} of {{ number_format($overview['invoices']) }} invoices.</p>
+                            @endif
+                        </section>
+                    @endif
 
                     <section id="billing-shipping" class="mc-customer-panel">
                         <div class="mc-customer-panel-heading">
