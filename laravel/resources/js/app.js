@@ -136,21 +136,19 @@ document.querySelectorAll('[data-invoice-tabs]').forEach((invoiceTabs) => {
     activateInvoiceTab(window.location.hash);
 });
 
-const estimateWorkspace = document.querySelector('.mc-estimate-workspace');
 const estimateFullscreen = document.querySelector('[data-estimate-fullscreen]');
-if (estimateWorkspace instanceof HTMLElement && estimateFullscreen instanceof HTMLButtonElement) {
+if (estimateFullscreen instanceof HTMLButtonElement) {
     const setEstimateFullscreen = (expanded) => {
-        estimateWorkspace.classList.toggle('is-document-expanded', expanded);
         estimateFullscreen.setAttribute('aria-pressed', String(expanded));
         const label = expanded ? 'Restore estimate details' : 'Expand document preview';
         estimateFullscreen.setAttribute('aria-label', label);
         estimateFullscreen.title = label;
     };
     estimateFullscreen.addEventListener('click', () => {
-        setEstimateFullscreen(!estimateWorkspace.classList.contains('is-document-expanded'));
+        setEstimateFullscreen(!estimateFullscreen.getAttribute('aria-pressed') === 'true');
     });
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && estimateWorkspace.classList.contains('is-document-expanded')) {
+        if (event.key === 'Escape') {
             setEstimateFullscreen(false);
             estimateFullscreen.focus();
         }
