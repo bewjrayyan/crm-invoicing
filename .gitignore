@@ -1,0 +1,40 @@
+# macOS and editor metadata
+.DS_Store
+*.swp
+*.swo
+
+# Legacy secrets and runtime state
+/application/config/app-config.php
+/application/cache/*
+!/application/cache/index.html
+/application/logs/*
+!/application/logs/index.html
+/temp/*
+
+# User-generated content stays outside source control
+/uploads/
+/media/
+
+# Generated dependencies
+/application/vendor/
+/modules/*/vendor/
+/node_modules/
+/laravel/vendor/
+/laravel/node_modules/
+
+# Environment and generated framework files
+/.env
+/laravel/.env
+/laravel/storage/*.key
+/laravel/public/storage
+
+# Generated architecture artifacts
+/graphify-out/
+
+# Build artifacts and logs
+/public/build/
+/laravel/public/build/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

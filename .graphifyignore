@@ -1,0 +1,37 @@
+# Generated dependencies
+application/vendor/
+modules/*/vendor/
+
+# CodeIgniter framework core and generated runtime data
+system/
+application/cache/
+application/logs/
+application/hooks/cache/
+
+# Translation corpus is not part of the architecture map
+application/language/
+
+# User-generated and binary content
+uploads/
+media/
+temp/
+
+# Bundled third-party frontend libraries and compiled assets
+assets/plugins/
+assets/builds/
+assets/css/
+assets/js/
+
+# Non-code placeholders and binary presentation assets
+*.html
+*.md
+*.txt
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+
+# Graphify output
+graphify-out/

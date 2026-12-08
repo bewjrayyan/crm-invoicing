@@ -1,0 +1,336 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contact;
+use App\Models\Staff;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+final class SalesDocumentsDirectoryTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.connections.legacy' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'tbl']]);
+        DB::purge('legacy');
+
+        Schema::connection('legacy')->create('staff', function (Blueprint $table): void {
+            $table->increments('staffid');
+            $table->string('firstname');
+            $table->string('lastname');
+            $table->string('email');
+            $table->string('password');
+            $table->boolean('admin')->default(false);
+        });
+        Schema::connection('legacy')->create('staff_permissions', function (Blueprint $table): void {
+            $table->unsignedInteger('staff_id');
+            $table->string('feature');
+            $table->string('capability');
+        });
+        Schema::connection('legacy')->create('options', function (Blueprint $table): void {
+            $table->string('name')->primary();
+            $table->string('value')->nullable();
+        });
+        Schema::connection('legacy')->create('clients', function (Blueprint $table): void {
+            $table->increments('userid');
+            $table->string('company');
+            $table->unsignedInteger('leadid')->nullable();
+        });
+        Schema::connection('legacy')->create('currencies', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('symbol');
+            $table->boolean('isdefault')->default(false);
+            $table->string('decimal_separator')->nullable();
+            $table->string('thousand_separator')->nullable();
+            $table->string('placement')->nullable();
+        });
+        Schema::connection('legacy')->create('estimates', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('clientid');
+            $table->unsignedInteger('currency');
+            $table->unsignedInteger('addedfrom');
+            $table->unsignedInteger('sale_agent')->default(0);
+            $table->unsignedInteger('number');
+            $table->string('prefix')->nullable();
+            $table->unsignedInteger('number_format')->default(1);
+            $table->string('formatted_number')->nullable();
+            $table->string('reference_no')->nullable();
+            $table->unsignedInteger('status');
+            $table->date('date');
+            $table->date('expirydate')->nullable();
+            $table->decimal('subtotal', 11, 2);
+            $table->decimal('total_tax', 11, 2)->default(0);
+            $table->decimal('total', 11, 2);
+            $table->string('deleted_customer_name')->nullable();
+            $table->text('clientnote')->nullable();
+            $table->text('terms')->nullable();
+        });
+        Schema::connection('legacy')->create('proposals', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('subject')->nullable();
+            $table->text('content')->nullable();
+            $table->string('proposal_to')->nullable();
+            $table->unsignedInteger('addedfrom');
+            $table->unsignedInteger('assigned')->nullable();
+            $table->unsignedInteger('currency');
+            $table->unsignedInteger('status');
+            $table->string('rel_type')->nullable();
+            $table->unsignedInteger('rel_id')->nullable();
+            $table->date('date');
+            $table->date('open_till')->nullable();
+            $table->decimal('subtotal', 11, 2);
+            $table->decimal('total_tax', 11, 2)->default(0);
+            $table->decimal('total', 11, 2)->nullable();
+        });
+        Schema::connection('legacy')->create('itemable', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('rel_id');
+            $table->string('rel_type');
+            $table->text('description');
+            $table->text('long_description')->nullable();
+            $table->decimal('qty', 11, 2);
+            $table->decimal('rate', 11, 2);
+            $table->string('unit')->nullable();
+            $table->unsignedInteger('item_order')->default(1);
+        });
+        Schema::connection('legacy')->create('item_tax', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('itemid');
+            $table->string('rel_type');
+            $table->string('taxname');
+            $table->decimal('taxrate', 11, 2);
+        });
+
+        DB::connection('legacy')->table('options')->insert([
+            ['name' => 'number_padding_prefixes', 'value' => '4'],
+            ['name' => 'proposal_number_prefix', 'value' => 'PRO-'],
+            ['name' => 'allow_staff_view_estimates_assigned', 'value' => '0'],
+            ['name' => 'allow_staff_view_proposals_assigned', 'value' => '0'],
+        ]);
+        DB::connection('legacy')->table('clients')->insert(['userid' => 1, 'company' => 'Acme']);
+        DB::connection('legacy')->table('currencies')->insert([
+            'id' => 1, 'name' => 'MYR', 'symbol' => 'RM', 'isdefault' => true,
+            'decimal_separator' => '.', 'thousand_separator' => ',', 'placement' => 'before',
+        ]);
+    }
+
+    public function test_estimate_visibility_and_filters(): void
+    {
+        $staff = $this->staff();
+        $other = $this->staff();
+        $own = $this->estimate(11, $staff->getKey());
+        $assigned = $this->estimate(12, $other->getKey(), $staff->getKey());
+        $hidden = $this->estimate(13, $other->getKey());
+
+        $this->get('/admin/estimates')->assertRedirect();
+        $this->actingAs($staff, 'staff')->get('/admin/estimates')->assertForbidden();
+        $this->permission($staff, 'estimates', 'view_own');
+        $this->get('/admin/estimates')->assertOk()->assertSee('EST-0011')->assertDontSee('EST-0012')->assertDontSee('EST-0013');
+        $this->get('/admin/estimates/list_estimates/'.$own)->assertOk()->assertSee('RM100.25');
+        $this->get('/admin/estimates/list_estimates/'.$assigned)->assertForbidden();
+
+        DB::connection('legacy')->table('options')->where('name', 'allow_staff_view_estimates_assigned')->update(['value' => '1']);
+        $this->get('/admin/estimates?status=2')->assertOk()->assertSee('EST-0012');
+        $this->get('/admin/estimates/list_estimates/'.$assigned)->assertOk();
+        $this->get('/admin/estimates/list_estimates/'.$hidden)->assertForbidden();
+        $this->get('/admin/estimates?status=8')->assertSessionHasErrors('status');
+    }
+
+    public function test_customer_estimates_require_permission_and_hide_drafts_when_configured(): void
+    {
+        $visible = $this->estimate(41, 1);
+        $draft = $this->estimate(42, 1);
+        DB::connection('legacy')->table('estimates')->where('id', $draft)->update(['status' => 1]);
+        $other = $this->estimate(43, 1);
+        DB::connection('legacy')->table('estimates')->where('id', $other)->update(['clientid' => 2]);
+        $contact = $this->customerContact();
+
+        $this->get('/clients/estimates')->assertRedirect();
+        $this->actingAs($contact, 'client')->get('/clients/estimates')->assertForbidden();
+        $this->grantContact($contact, 2);
+        $this->get('/clients/estimates')->assertOk()->assertSee('EST-0041')->assertSee('EST-0042')
+            ->assertDontSee('EST-0043');
+        $this->get('/clients/estimate/'.$visible)->assertOk()->assertSee('RM100.25');
+        $this->get('/clients/estimate/'.$other)->assertNotFound();
+        DB::connection('legacy')->table('options')->insert([
+            'name' => 'exclude_estimate_from_client_area_with_draft_status', 'value' => '1',
+        ]);
+        $this->get('/clients/estimates')->assertOk()->assertDontSee('EST-0042');
+        $this->get('/clients/estimates/1')->assertOk()->assertDontSee('EST-0042');
+        $this->get('/clients/estimate/'.$draft)->assertNotFound();
+    }
+
+    public function test_customer_proposals_include_linked_lead_but_never_other_customers(): void
+    {
+        DB::connection('legacy')->table('clients')->where('userid', 1)->update(['leadid' => 55]);
+        $customerProposal = $this->proposal('Customer proposal', 1);
+        DB::connection('legacy')->table('proposals')->where('id', $customerProposal)
+            ->update(['rel_type' => 'customer', 'rel_id' => 1]);
+        $leadProposal = $this->proposal('Lead proposal', 1);
+        DB::connection('legacy')->table('proposals')->where('id', $leadProposal)
+            ->update(['rel_type' => 'lead', 'rel_id' => 55]);
+        $otherProposal = $this->proposal('Private proposal', 1);
+        DB::connection('legacy')->table('proposals')->where('id', $otherProposal)
+            ->update(['rel_type' => 'customer', 'rel_id' => 2]);
+        $draft = $this->proposal('Draft proposal', 1);
+        DB::connection('legacy')->table('proposals')->where('id', $draft)
+            ->update(['rel_type' => 'lead', 'rel_id' => 55, 'status' => 6]);
+        $contact = $this->customerContact();
+
+        $this->actingAs($contact, 'client')->get('/clients/proposals')->assertForbidden();
+        $this->grantContact($contact, 4);
+        $this->get('/clients/proposals')->assertOk()->assertSee('Customer proposal')
+            ->assertSee('Lead proposal')->assertDontSee('Private proposal')->assertSee('Draft proposal');
+        $this->get('/clients/proposal/'.$customerProposal)->assertOk()
+            ->assertDontSee('<script>Unsafe</script>', false);
+        $this->get('/clients/proposal/'.$otherProposal)->assertNotFound();
+        DB::connection('legacy')->table('options')->insert([
+            'name' => 'exclude_proposal_from_client_area_with_draft_status', 'value' => '1',
+        ]);
+        $this->get('/clients/proposals')->assertOk()->assertDontSee('Draft proposal');
+        $this->get('/clients/proposal/'.$draft)->assertNotFound();
+        $this->get('/clients/proposal/'.$leadProposal)->assertOk();
+        DB::connection('legacy')->table('contacts')->where('id', $contact->getKey())->update(['active' => 0]);
+        $contact->refresh();
+        $this->get('/clients/proposals')->assertForbidden();
+    }
+
+    public function test_proposal_visibility_and_escaped_content(): void
+    {
+        $staff = $this->staff();
+        $other = $this->staff();
+        $own = $this->proposal('Own proposal', $staff->getKey());
+        $assigned = $this->proposal('Assigned proposal', $other->getKey(), $staff->getKey());
+        $hidden = $this->proposal('Hidden proposal', $other->getKey());
+
+        $this->get('/admin/proposals')->assertRedirect();
+        $this->actingAs($staff, 'staff')->get('/admin/proposals')->assertForbidden();
+        $this->permission($staff, 'proposals', 'view_own');
+        $this->get('/admin/proposals')->assertOk()->assertSee('Own proposal')->assertDontSee('Assigned proposal')->assertDontSee('Hidden proposal');
+        $this->get('/admin/proposals/list_proposals/'.$own)->assertOk()->assertSee('&lt;script&gt;Unsafe&lt;/script&gt;', false)->assertDontSee('<script>Unsafe</script>', false);
+        $this->get('/admin/proposals/list_proposals/'.$assigned)->assertForbidden();
+
+        DB::connection('legacy')->table('options')->where('name', 'allow_staff_view_proposals_assigned')->update(['value' => '1']);
+        $this->get('/admin/proposals?q=Assigned')->assertOk()->assertSee('Assigned proposal')->assertDontSee('Own proposal');
+        $this->get('/admin/proposals/list_proposals/'.$assigned)->assertOk();
+        $this->get('/admin/proposals/list_proposals/'.$hidden)->assertForbidden();
+        $this->get('/admin/proposals?status=9')->assertSessionHasErrors('status');
+    }
+
+    public function test_global_sales_view_shows_items_and_tax_without_leaking_html(): void
+    {
+        $staff = $this->staff();
+        $this->permission($staff, 'estimates', 'view');
+        $this->permission($staff, 'proposals', 'view');
+        $estimate = $this->estimate(24, 999);
+        $proposal = $this->proposal('Global proposal', 999);
+        $estimateItem = DB::connection('legacy')->table('itemable')->insertGetId([
+            'rel_id' => $estimate, 'rel_type' => 'estimate', 'description' => '<script>Estimate</script>',
+            'qty' => '1.00', 'rate' => '100.25', 'item_order' => 1,
+        ]);
+        $proposalItem = DB::connection('legacy')->table('itemable')->insertGetId([
+            'rel_id' => $proposal, 'rel_type' => 'proposal', 'description' => 'Proposal item',
+            'qty' => '2.00', 'rate' => '125.00', 'item_order' => 1,
+        ]);
+        DB::connection('legacy')->table('item_tax')->insert([
+            ['itemid' => $estimateItem, 'rel_type' => 'estimate', 'taxname' => 'SST', 'taxrate' => '6.00'],
+            ['itemid' => $proposalItem, 'rel_type' => 'proposal', 'taxname' => 'VAT', 'taxrate' => '8.00'],
+        ]);
+
+        $this->actingAs($staff, 'staff')->get('/admin/estimates/list_estimates/'.$estimate)->assertOk()
+            ->assertSee('&lt;script&gt;Estimate&lt;/script&gt;', false)->assertDontSee('<script>Estimate</script>', false)
+            ->assertSee('SST');
+        $this->get('/admin/proposals/list_proposals/'.$proposal)->assertOk()->assertSee('Proposal item')->assertSee('VAT');
+        $this->get('/admin/proposals?status=1')->assertOk()->assertSee('Global proposal');
+    }
+
+    public function test_assigned_only_access_is_limited_to_assigned_records(): void
+    {
+        $staff = $this->staff();
+        $other = $this->staff();
+        $assignedEstimate = $this->estimate(31, $other->getKey(), $staff->getKey());
+        $hiddenEstimate = $this->estimate(32, $other->getKey());
+        $assignedProposal = $this->proposal('Assigned only', $other->getKey(), $staff->getKey());
+        $hiddenProposal = $this->proposal('Not assigned', $other->getKey());
+        DB::connection('legacy')->table('options')->where('name', 'allow_staff_view_estimates_assigned')->update(['value' => '1']);
+        DB::connection('legacy')->table('options')->where('name', 'allow_staff_view_proposals_assigned')->update(['value' => '1']);
+
+        $this->actingAs($staff, 'staff')->get('/admin/estimates')->assertOk()->assertSee('EST-0031')->assertDontSee('EST-0032');
+        $this->get('/admin/estimates/list_estimates/'.$assignedEstimate)->assertOk();
+        $this->get('/admin/estimates/list_estimates/'.$hiddenEstimate)->assertForbidden();
+        $this->get('/admin/proposals')->assertOk()->assertSee('Assigned only')->assertDontSee('Not assigned');
+        $this->get('/admin/proposals/list_proposals/'.$assignedProposal)->assertOk();
+        $this->get('/admin/proposals/list_proposals/'.$hiddenProposal)->assertForbidden();
+    }
+
+    private function staff(): Staff
+    {
+        $id = DB::connection('legacy')->table('staff')->insertGetId([
+            'firstname' => 'Sales', 'lastname' => 'Staff', 'email' => uniqid('sales', true).'@example.test',
+            'password' => 'unused', 'admin' => false,
+        ]);
+
+        return Staff::query()->findOrFail($id);
+    }
+
+    private function customerContact(): Contact
+    {
+        if (! Schema::connection('legacy')->hasTable('contacts')) {
+            Schema::connection('legacy')->create('contacts', function (Blueprint $table): void {
+                $table->increments('id');
+                $table->unsignedInteger('userid');
+                $table->string('firstname');
+                $table->string('lastname');
+                $table->string('email');
+                $table->boolean('active')->default(true);
+            });
+            Schema::connection('legacy')->create('contact_permissions', function (Blueprint $table): void {
+                $table->unsignedInteger('userid');
+                $table->unsignedInteger('permission_id');
+            });
+        }
+        $id = DB::connection('legacy')->table('contacts')->insertGetId([
+            'userid' => 1, 'firstname' => 'Client', 'lastname' => 'Contact',
+            'email' => uniqid('sales-client', true).'@example.test', 'active' => 1,
+        ]);
+
+        return Contact::query()->findOrFail($id);
+    }
+
+    private function grantContact(Contact $contact, int $permissionId): void
+    {
+        DB::connection('legacy')->table('contact_permissions')->insert([
+            'userid' => $contact->getKey(), 'permission_id' => $permissionId,
+        ]);
+    }
+
+    private function permission(Staff $staff, string $feature, string $capability): void
+    {
+        DB::connection('legacy')->table('staff_permissions')->insert([
+            'staff_id' => $staff->getKey(), 'feature' => $feature, 'capability' => $capability,
+        ]);
+    }
+
+    private function estimate(int $number, int $creator, int $agent = 0): int
+    {
+        return DB::connection('legacy')->table('estimates')->insertGetId([
+            'clientid' => 1, 'currency' => 1, 'addedfrom' => $creator, 'sale_agent' => $agent,
+            'number' => $number, 'prefix' => 'EST-', 'number_format' => 1,
+            'formatted_number' => 'EST-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT),
+            'status' => 2, 'date' => '2026-02-01', 'subtotal' => '100.25', 'total' => '100.25',
+        ]);
+    }
+
+    private function proposal(string $subject, int $creator, int $assignee = 0): int
+    {
+        return DB::connection('legacy')->table('proposals')->insertGetId([
+            'subject' => $subject, 'content' => '<script>Unsafe</script>', 'proposal_to' => 'Client',
+            'addedfrom' => $creator, 'assigned' => $assignee, 'currency' => 1, 'status' => 1,
+            'date' => '2026-02-01', 'subtotal' => '250.00', 'total' => '250.00',
+        ]);
+    }
+}

@@ -1,0 +1,3 @@
+<x-client-layout :title="$announcement->name" :heading="$announcement->name">
+    <article class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6"><p class="text-sm text-slate-400">{{ $announcement->dateadded->format('d M Y') }}@if ($announcement->showname) · From {{ $announcement->userid }}@endif</p><div class="prose prose-invert mt-5 max-w-none">{!! $safeMessage !!}</div><form method="POST" action="{{ route('client.announcements.dismiss', $announcement) }}" class="mt-6">@csrf<button class="min-h-11 rounded-lg border border-slate-700 px-4">Dismiss announcement</button></form></article>
+</x-client-layout>

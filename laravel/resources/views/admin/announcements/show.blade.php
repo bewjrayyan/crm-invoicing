@@ -1,0 +1,6 @@
+<x-admin-layout :title="$announcement->name" :heading="$announcement->name">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <article class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6"><p class="text-sm text-slate-400">{{ $announcement->dateadded->format('d M Y H:i') }}@if ($announcement->showname) · From {{ $announcement->userid }}@endif</p><div class="prose prose-invert mt-5 max-w-none">{!! $safeMessage !!}</div>@if ($staff->isAdministrator())<a href="{{ route('staff.announcements.edit', $announcement) }}" class="mt-6 inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-4">Edit announcement</a>@endif</article>
+        <aside class="rounded-2xl border border-slate-800 bg-slate-900 p-5"><h2 class="font-semibold">Recent announcements</h2><div class="mt-3 divide-y divide-slate-800">@forelse ($recentAnnouncements as $recent)<a href="{{ route('staff.announcements.show', $recent) }}" class="block py-3"><span class="font-medium text-white">{{ $recent->name }}</span><span class="mt-1 block text-xs text-slate-400">{{ $recent->dateadded->format('d M Y') }}</span></a>@empty<p class="py-3 text-sm text-slate-400">No recent announcements.</p>@endforelse</div></aside>
+    </div>
+</x-admin-layout>

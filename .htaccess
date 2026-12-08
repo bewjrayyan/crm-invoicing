@@ -1,0 +1,11 @@
+AddDefaultCharset utf-8
+<IfModule mod_rewrite.c>
+RewriteEngine on
+RewriteRule ^$ %{REQUEST_URI}laravel/public/ [R=302,L]
+# Serve these as static files — never route through Perfex index.php
+RewriteRule ^(favicon\.ico|robots\.txt|sw\.js)$ - [L]
+RewriteCond $1 !^(index\.php|resources|robots\.txt|favicon\.ico)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php?/$1 [L,QSA]
+</IfModule>
