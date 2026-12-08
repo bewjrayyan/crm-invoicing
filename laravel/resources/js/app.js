@@ -136,6 +136,49 @@ document.querySelectorAll('[data-invoice-tabs]').forEach((invoiceTabs) => {
     activateInvoiceTab(window.location.hash);
 });
 
+const estimateWorkspace = document.querySelector('.mc-estimate-workspace');
+const estimateFullscreen = document.querySelector('[data-estimate-fullscreen]');
+if (estimateWorkspace instanceof HTMLElement && estimateFullscreen instanceof HTMLButtonElement) {
+    const setEstimateFullscreen = (expanded) => {
+        estimateWorkspace.classList.toggle('is-document-expanded', expanded);
+        estimateFullscreen.setAttribute('aria-pressed', String(expanded));
+        const label = expanded ? 'Restore estimate details' : 'Expand document preview';
+        estimateFullscreen.setAttribute('aria-label', label);
+        estimateFullscreen.title = label;
+    };
+    estimateFullscreen.addEventListener('click', () => {
+        setEstimateFullscreen(!estimateWorkspace.classList.contains('is-document-expanded'));
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && estimateWorkspace.classList.contains('is-document-expanded')) {
+            setEstimateFullscreen(false);
+            estimateFullscreen.focus();
+        }
+    });
+}
+
+const estimateZoomTarget = document.querySelector('[data-estimate-zoom-target]');
+const estimateZoomValue = document.querySelector('[data-estimate-zoom-value]');
+const estimateZoomIn = document.querySelector('[data-estimate-zoom-in]');
+const estimateZoomOut = document.querySelector('[data-estimate-zoom-out]');
+if (estimateZoomTarget instanceof HTMLElement
+    && estimateZoomValue instanceof HTMLOutputElement
+    && estimateZoomIn instanceof HTMLButtonElement
+    && estimateZoomOut instanceof HTMLButtonElement) {
+    let zoom = 1;
+    const updateEstimateZoom = (value) => {
+        zoom = Math.min(1.4, Math.max(0.7, Math.round(value * 100) / 100));
+        estimateZoomTarget.style.setProperty('--mc-estimate-zoom', String(zoom));
+        estimateZoomValue.value = `${Math.round(zoom * 100)}%`;
+        estimateZoomValue.textContent = estimateZoomValue.value;
+        estimateZoomOut.disabled = zoom <= 0.7;
+        estimateZoomIn.disabled = zoom >= 1.4;
+    };
+    estimateZoomIn.addEventListener('click', () => updateEstimateZoom(zoom + 0.1));
+    estimateZoomOut.addEventListener('click', () => updateEstimateZoom(zoom - 0.1));
+    document.querySelector('[data-estimate-zoom-fit]')?.addEventListener('click', () => updateEstimateZoom(1));
+}
+
 document.querySelectorAll('.mc-invoice-action-menu').forEach((menu) => {
     document.addEventListener('click', (event) => {
         if (!menu.contains(event.target)) menu.open = false;

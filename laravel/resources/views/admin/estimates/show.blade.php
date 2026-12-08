@@ -1,56 +1,64 @@
 <x-admin-layout title="Estimate" :heading="$presentation->estimateNumber($estimate, $padding)" description="Estimate details, history and document preview.">
-    <div class="mc-estimate-workspace">
+    <div class="mc-estimate-page">
+        <div class="mc-estimate-toolbar">
+            <div class="mc-estimate-toolbar-navigation">
+                <a class="mc-estimate-back" href="{{ route('staff.estimates.index') }}" aria-label="Back to estimates"><x-admin-icon name="back" /></a>
+                <nav class="mc-invoice-tabs mc-estimate-tabs" aria-label="Estimate sections" data-estimate-tabs role="tablist">
+                    <a id="estimate-details-tab" href="#estimate-details" class="is-active" aria-selected="true" aria-controls="estimate-details" role="tab">Estimate</a>
+                    <a id="estimate-tasks-tab" href="#estimate-tasks" aria-selected="false" aria-controls="estimate-tasks" role="tab">Tasks <span>{{ $tasks->count() }}</span></a>
+                    <a id="estimate-activity-tab" href="#estimate-activity" aria-selected="false" aria-controls="estimate-activity" role="tab">Activity Log <span>{{ $activity->count() }}</span></a>
+                    <a id="estimate-reminders-tab" href="#estimate-reminders" aria-selected="false" aria-controls="estimate-reminders" role="tab">Reminders <span>{{ $reminders->count() }}</span></a>
+                    <a id="estimate-notes-tab" href="#estimate-notes" aria-selected="false" aria-controls="estimate-notes" role="tab">Notes <span>{{ $notes->count() }}</span></a>
+                    <a id="estimate-attachments-tab" href="#estimate-attachments" aria-selected="false" aria-controls="estimate-attachments" role="tab">Attachments <span>{{ $attachments->count() }}</span></a>
+                    <a id="estimate-emails-tab" href="#estimate-emails" class="mc-estimate-icon-tab" aria-label="Email tracking" title="Email tracking" aria-selected="false" aria-controls="estimate-emails" role="tab"><x-admin-icon name="mail" /><span class="sr-only">Email tracking</span></a>
+                    <a id="estimate-views-tab" href="#estimate-views" class="mc-estimate-icon-tab" aria-label="View tracking" title="View tracking" aria-selected="false" aria-controls="estimate-views" role="tab"><x-admin-icon name="eye" /><span class="sr-only">View tracking</span></a>
+                </nav>
+                <button type="button" class="mc-estimate-fullscreen" data-estimate-fullscreen aria-label="Expand document preview" title="Expand document preview" aria-pressed="false"><x-admin-icon name="maximize" /></button>
+            </div>
+            <div class="mc-estimate-actionbar">
+                <span class="mc-invoice-status is-{{ $estimate->status }}">{{ $presentation->estimateStatus($estimate->status) }}</span>
+                <div class="mc-invoice-actions" aria-label="Estimate actions">
+                    <button type="button" class="mc-invoice-secondary" disabled title="Estimate editing is not migrated yet" aria-label="Edit estimate"><x-admin-icon name="edit" /></button>
+                    <details class="mc-invoice-action-menu">
+                        <summary class="mc-invoice-secondary" aria-label="Estimate PDF options"><x-admin-icon name="pdf" />PDF <x-admin-icon name="chevron" /></summary>
+                        <div class="mc-invoice-menu-items">
+                            <a href="{{ route('staff.estimates.pdf', $estimate) }}">View PDF</a>
+                            <a href="{{ route('staff.estimates.pdf', $estimate) }}" target="_blank" rel="noopener">View PDF in New Tab</a>
+                            <a href="{{ route('staff.estimates.pdf', ['estimate' => $estimate, 'download' => 1]) }}">Download</a>
+                        </div>
+                    </details>
+                    <button type="button" class="mc-invoice-secondary" disabled title="Estimate email is not migrated yet" aria-label="Email estimate"><x-admin-icon name="mail" /></button>
+                    <details class="mc-invoice-action-menu">
+                        <summary class="mc-invoice-secondary">More <x-admin-icon name="chevron" /></summary>
+                        <div class="mc-invoice-menu-items">
+                            @if ($estimate->hash)
+                                <a href="{{ route('public.sales.estimates.show', ['estimateId' => $estimate, 'hash' => $estimate->hash]) }}" target="_blank" rel="noopener">Open public link</a>
+                            @endif
+                            <span>Expiry changes, reminders, deletion and other estimate actions are pending migration.</span>
+                        </div>
+                    </details>
+                    <button type="button" class="mc-invoice-payment" disabled title="Estimate-to-invoice conversion is not migrated yet">Convert to Invoice <x-admin-icon name="chevron" /></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mc-estimate-workspace">
         <aside class="mc-estimate-inspector" aria-label="Estimate information">
             <header class="mc-estimate-summary">
-                <a class="mc-customer-back" href="{{ route('staff.estimates.index') }}">← Estimates</a>
                 <div class="mc-estimate-summary-title">
-                    <span>Estimate</span>
-                    <span class="mc-invoice-status is-{{ $estimate->status }}">{{ $presentation->estimateStatus($estimate->status) }}</span>
+                    <span>Estimate {{ $presentation->estimateNumber($estimate, $padding) }}</span>
                 </div>
                 <h2>{{ $estimate->customer?->company ?: ($estimate->deleted_customer_name ?: 'Customer #'.$estimate->clientid) }}</h2>
-                <dl class="mc-estimate-summary-meta">
-                    <div>
-                        <dt>Total</dt>
-                        <dd>{{ $presentation->money($currency, (string) $estimate->total, $removeZeroDecimals) }}</dd>
-                    </div>
-                    <div>
-                        <dt>Estimate date</dt>
-                        <dd>{{ $estimate->date?->format('d-m-Y') ?: '—' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Valid until</dt>
-                        <dd>{{ $estimate->expirydate?->format('d-m-Y') ?: '—' }}</dd>
-                    </div>
-                </dl>
             </header>
-
-            <div class="mc-estimate-actions" aria-label="Estimate actions">
-                <a class="mc-invoice-readonly" href="{{ route('staff.estimates.pdf', $estimate) }}" target="_blank" rel="noopener">Open PDF</a>
-                @if ($estimate->hash)
-                    <a class="mc-invoice-secondary" href="{{ route('public.sales.estimates.show', ['estimateId' => $estimate, 'hash' => $estimate->hash]) }}" target="_blank" rel="noopener">Public link</a>
-                @endif
-            </div>
-            <p class="mc-estimate-readonly-note">Read-only. Acceptance, email, reminders, editing, status changes and invoice conversion are not migrated yet.</p>
-
-            <nav class="mc-invoice-tabs mc-estimate-tabs" aria-label="Estimate sections" data-estimate-tabs role="tablist">
-                <a id="estimate-details-tab" href="#estimate-details" class="is-active" aria-selected="true" aria-controls="estimate-details" role="tab">Details</a>
-                <a id="estimate-activity-tab" href="#estimate-activity" aria-selected="false" aria-controls="estimate-activity" role="tab">History <span>{{ $activity->count() }}</span></a>
-                <a id="estimate-tasks-tab" href="#estimate-tasks" aria-selected="false" aria-controls="estimate-tasks" role="tab">Tasks <span>{{ $tasks->count() }}</span></a>
-                <a id="estimate-reminders-tab" href="#estimate-reminders" aria-selected="false" aria-controls="estimate-reminders" role="tab">Reminders <span>{{ $reminders->count() }}</span></a>
-                <a id="estimate-notes-tab" href="#estimate-notes" aria-selected="false" aria-controls="estimate-notes" role="tab">Notes <span>{{ $notes->count() }}</span></a>
-                <a id="estimate-attachments-tab" href="#estimate-attachments" aria-selected="false" aria-controls="estimate-attachments" role="tab">Files <span>{{ $attachments->count() }}</span></a>
-                <a id="estimate-emails-tab" href="#estimate-emails" aria-selected="false" aria-controls="estimate-emails" role="tab">Emails <span>{{ $trackedEmails->count() }}</span></a>
-                <a id="estimate-views-tab" href="#estimate-views" aria-selected="false" aria-controls="estimate-views" role="tab">Views <span>{{ $views->count() }}</span></a>
-            </nav>
 
             <section id="estimate-details" class="mc-estimate-related mc-estimate-details" data-estimate-panel role="tabpanel" aria-labelledby="estimate-details-tab" tabindex="-1">
                 <h2>Details</h2>
                 <dl class="mc-estimate-detail-list">
-                    <div><dt>Estimate no.</dt><dd>{{ $presentation->estimateNumber($estimate, $padding) }}</dd></div>
-                    <div><dt>Customer</dt><dd>{{ $estimate->customer?->company ?: ($estimate->deleted_customer_name ?: 'Customer #'.$estimate->clientid) }}</dd></div>
+                    <div><dt>Total</dt><dd>{{ $presentation->money($currency, (string) $estimate->total, $removeZeroDecimals) }}</dd></div>
                     <div><dt>Issued</dt><dd>{{ $estimate->date?->format('d-m-Y') ?: '—' }}</dd></div>
                     <div><dt>Valid until</dt><dd>{{ $estimate->expirydate?->format('d-m-Y') ?: '—' }}</dd></div>
                     @if ($estimate->reference_no)<div><dt>Reference</dt><dd>{{ $estimate->reference_no }}</dd></div>@endif
+                    <div><dt>Currency</dt><dd>{{ $currency?->name ?: '—' }}</dd></div>
                     @if ($showSaleAgent && $estimate->saleAgent)<div><dt>Sales agent</dt><dd>{{ trim($estimate->saleAgent->firstname.' '.$estimate->saleAgent->lastname) }}</dd></div>@endif
                     <div>
                         <dt>Billing address</dt>
@@ -66,7 +74,7 @@
             </section>
 
             <section id="estimate-activity" class="mc-estimate-related" data-estimate-panel hidden role="tabpanel" aria-labelledby="estimate-activity-tab" tabindex="-1">
-                <h2>History <span class="mc-widget-note">Latest 20 entries</span></h2>
+                <h2>Activity Log <span class="mc-widget-note">Latest 20 entries</span></h2>
                 <ol class="mc-invoice-activity">
                     @forelse ($activity as $entry)
                         <li><time>{{ $entry->date }}</time><span>@if ($entry->full_name)<strong>{{ $entry->full_name }}</strong> · @endif{{ $presentation->estimateActivityLabel($entry->description) }}</span></li>
@@ -174,9 +182,14 @@
         <section class="mc-estimate-document-stage" aria-label="Estimate document preview">
             <div class="mc-estimate-stage-toolbar">
                 <span>Document preview</span>
-                <span>{{ $presentation->estimateNumber($estimate, $padding) }}@if ($estimate->date) · {{ $estimate->date->format('d-m-Y') }}@endif</span>
+                <div class="mc-estimate-zoom" role="group" aria-label="Document zoom">
+                    <button type="button" data-estimate-zoom-out aria-label="Zoom out" disabled>−</button>
+                    <output data-estimate-zoom-value aria-live="polite">100%</output>
+                    <button type="button" data-estimate-zoom-in aria-label="Zoom in">+</button>
+                    <button type="button" data-estimate-zoom-fit>Fit width</button>
+                </div>
             </div>
-            <section id="estimate-preview" class="mc-invoice-paper" tabindex="-1">
+            <section id="estimate-preview" class="mc-invoice-paper" data-estimate-zoom-target tabindex="-1">
                 <div class="mc-invoice-paper-toolbar">
                     <span>Estimate {{ $presentation->estimateNumber($estimate, $padding) }}</span>
                     <span>{{ $estimate->date?->format('d-m-Y') ?: '—' }}@if ($estimate->expirydate) · Expires {{ $estimate->expirydate->format('d-m-Y') }}@endif</span>
@@ -280,5 +293,6 @@
                 </div>
             </section>
         </section>
+        </div>
     </div>
 </x-admin-layout>

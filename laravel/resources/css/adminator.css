@@ -938,37 +938,52 @@
     .mc-adminator .mc-customer-overview-cards { grid-template-columns: minmax(0, 1fr); }
 }
 
-.mc-adminator .mc-estimate-workspace { display: grid; min-width: 0; grid-template-columns: minmax(330px, .76fr) minmax(0, 1.24fr); align-items: start; border: 1px solid var(--border); background: #fff; }
+.mc-adminator .mc-estimate-page { min-width: 0; }
+.mc-adminator .mc-estimate-toolbar { min-width: 0; margin-bottom: 12px; overflow: visible; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.mc-adminator .mc-estimate-toolbar-navigation { display: flex; min-width: 0; align-items: stretch; border-bottom: 1px solid var(--border-soft); }
+.mc-adminator .mc-estimate-back { display: grid; width: 48px; min-height: 46px; flex: none; place-items: center; border-right: 1px solid var(--border-soft); color: var(--t-muted); }
+.mc-adminator .mc-estimate-back:hover { color: var(--primary); background: var(--bg-hover); }
+.mc-adminator .mc-estimate-back svg,
+.mc-adminator .mc-estimate-icon-tab svg,
+.mc-adminator .mc-estimate-fullscreen svg { width: 17px; height: 17px; }
+.mc-adminator .mc-estimate-tabs { min-width: 0; flex: 1; flex-wrap: nowrap; overflow-x: auto; border-bottom: 0; background: #fff; white-space: nowrap; }
+.mc-adminator .mc-estimate-tabs a { min-height: 46px; flex: none; padding: 12px 13px; }
+.mc-adminator .mc-estimate-tabs a.is-active { border-bottom-color: var(--primary); color: var(--primary); background: #fff; }
+.mc-adminator .mc-estimate-tabs .mc-estimate-icon-tab { width: 50px; justify-content: center; border-left: 1px solid var(--border-soft); padding-right: 8px; padding-left: 8px; }
+.mc-adminator .mc-estimate-tabs a:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--primary); outline-offset: -2px; }
+.mc-adminator .mc-estimate-fullscreen { display: grid; width: 48px; min-height: 46px; flex: none; place-items: center; border: 0; border-left: 1px solid var(--border-soft); background: #fff; color: var(--t-muted); cursor: pointer; }
+.mc-adminator .mc-estimate-fullscreen:hover { color: var(--primary); background: var(--bg-hover); }
+.mc-adminator .mc-estimate-fullscreen:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.mc-adminator .mc-estimate-actionbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; }
+.mc-adminator .mc-estimate-actionbar > .mc-invoice-status { flex: none; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-hover); color: var(--t-muted); font-size: 13px; }
+.mc-adminator .mc-estimate-actionbar .mc-invoice-actions { min-width: 0; gap: 8px; }
+.mc-adminator .mc-estimate-actionbar .mc-invoice-actions :is(.mc-invoice-secondary, .mc-invoice-payment) { min-height: 44px; }
+.mc-adminator .mc-estimate-actionbar .mc-invoice-actions .mc-invoice-secondary:disabled { cursor: not-allowed; opacity: .55; }
+.mc-adminator .mc-estimate-actionbar .mc-invoice-actions .mc-invoice-payment:disabled { border-color: var(--border); background: var(--bg-hover); color: var(--t-muted); cursor: not-allowed; opacity: .72; }
+.mc-adminator .mc-estimate-workspace { display: grid; min-width: 0; grid-template-columns: minmax(285px, 330px) minmax(0, 1fr); align-items: stretch; border: 1px solid var(--border); background: #fff; }
 .mc-adminator .mc-estimate-inspector,
 .mc-adminator .mc-estimate-document-stage { min-width: 0; }
-.mc-adminator .mc-estimate-inspector { background: #fff; }
-.mc-adminator .mc-estimate-summary { display: grid; gap: 13px; padding: 18px; border-bottom: 1px solid var(--border-soft); }
-.mc-adminator .mc-estimate-summary .mc-customer-back { width: max-content; }
-.mc-adminator .mc-estimate-summary-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--t-muted); font-size: 11px; }
-.mc-adminator .mc-estimate-summary h2 { margin: 0; color: var(--t-base); font: 600 18px/1.3 var(--mc-font-heading); letter-spacing: -.025em; overflow-wrap: anywhere; }
-.mc-adminator .mc-estimate-summary-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
-.mc-adminator .mc-estimate-summary-meta > div { display: grid; min-width: 0; gap: 4px; }
-.mc-adminator .mc-estimate-summary-meta > div:first-child { grid-column: 1 / -1; }
-.mc-adminator .mc-estimate-summary-meta dt { color: var(--t-light); font-size: 10px; }
-.mc-adminator .mc-estimate-summary-meta dd { margin: 0; color: var(--t-base); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.mc-adminator .mc-estimate-summary-meta > div:first-child dd { font: 600 21px/1.2 var(--mc-font-heading); letter-spacing: -.025em; }
-.mc-adminator .mc-estimate-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px 8px; }
-.mc-adminator .mc-estimate-actions > a { min-height: 36px; }
-.mc-adminator .mc-estimate-readonly-note { margin: 0; padding: 0 18px 14px; color: var(--t-light); font-size: 10px; line-height: 1.5; }
-.mc-adminator .mc-estimate-tabs { flex-wrap: wrap; overflow: visible; white-space: normal; background: #fff; }
-.mc-adminator .mc-estimate-tabs a { flex: none; min-height: 42px; padding: 11px 12px; }
-.mc-adminator .mc-estimate-tabs a:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--primary); outline-offset: -2px; }
+.mc-adminator .mc-estimate-inspector { border-right: 1px solid var(--border); background: #fff; }
+.mc-adminator .mc-estimate-summary { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid var(--border-soft); }
+.mc-adminator .mc-estimate-summary-title { color: var(--t-muted); font-size: 11px; }
+.mc-adminator .mc-estimate-summary h2 { margin: 0; color: var(--t-base); font: 600 16px/1.3 var(--mc-font-heading); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .mc-adminator .mc-estimate-related { min-width: 0; padding: 16px 18px 20px; }
 .mc-adminator .mc-estimate-related h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; color: var(--t-base); font: 600 14px/1.35 var(--mc-font-heading); }
 .mc-adminator .mc-estimate-detail-list { display: grid; gap: 0; margin: 0; }
-.mc-adminator .mc-estimate-detail-list > div { display: grid; grid-template-columns: minmax(96px, .75fr) minmax(0, 1.25fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-size: 11px; }
+.mc-adminator .mc-estimate-detail-list > div { display: grid; grid-template-columns: minmax(82px, .8fr) minmax(0, 1.2fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-soft); font-size: 11px; }
 .mc-adminator .mc-estimate-detail-list dt { color: var(--t-muted); }
 .mc-adminator .mc-estimate-detail-list dd { display: grid; gap: 2px; min-width: 0; margin: 0; color: var(--t-base); overflow-wrap: anywhere; }
+.mc-adminator .mc-estimate-detail-list > div:first-child dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .mc-adminator .mc-estimate-related .mc-sales-table { min-width: 420px; }
-.mc-adminator .mc-estimate-document-stage { display: grid; min-height: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; border-left: 1px solid var(--border); background-color: #f7f8fa; background-image: radial-gradient(#d8dde5 0.7px, transparent 0.7px); background-size: 18px 18px; }
+.mc-adminator .mc-estimate-document-stage { display: grid; min-height: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 18px; overflow: auto; background-color: #f7f8fa; background-image: radial-gradient(#d8dde5 0.7px, transparent 0.7px); background-size: 18px 18px; }
 .mc-adminator .mc-estimate-stage-toolbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; color: var(--t-muted); font-size: 11px; }
-.mc-adminator .mc-estimate-stage-toolbar > span:last-child { color: var(--t-light); text-align: right; }
-.mc-adminator .mc-estimate-document-stage .mc-invoice-paper { width: min(100%, 920px); margin: 0 auto; border: 1px solid var(--border); border-radius: 2px; background: #fff; }
+.mc-adminator .mc-estimate-zoom { display: flex; align-items: center; gap: 4px; }
+.mc-adminator .mc-estimate-zoom button { display: inline-flex; min-width: 32px; min-height: 32px; align-items: center; justify-content: center; padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; background: #fff; color: var(--t-muted); cursor: pointer; }
+.mc-adminator .mc-estimate-zoom button:hover:not(:disabled) { background: var(--bg-hover); color: var(--t-base); }
+.mc-adminator .mc-estimate-zoom button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.mc-adminator .mc-estimate-zoom button:disabled { cursor: not-allowed; opacity: .5; }
+.mc-adminator .mc-estimate-zoom output { min-width: 40px; color: var(--t-muted); font-size: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.mc-adminator .mc-estimate-document-stage .mc-invoice-paper { width: min(100%, 920px); margin: 0 auto; border: 1px solid var(--border); border-radius: 2px; background: #fff; zoom: var(--mc-estimate-zoom, 1); }
 .mc-adminator .mc-estimate-document-stage .mc-invoice-paper-toolbar { min-height: 42px; padding: 10px 16px; border-bottom: 1px solid var(--border-soft); background: #fff; }
 .mc-adminator .mc-estimate-document-stage .mc-invoice-document { max-width: 850px; margin: 0 auto; padding: 38px 44px; background: #fff; }
 .mc-adminator .mc-estimate-document-stage .mc-invoice-document-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
@@ -977,17 +992,23 @@
 .mc-adminator .mc-estimate-document-stage .mc-invoice-items { min-width: 420px; }
 .mc-adminator .mc-estimate-document-stage .mc-invoice-totals { margin-top: 20px; }
 .mc-adminator .mc-estimate-document-stage .mc-invoice-text-block { border-top: 1px solid var(--border-soft); }
+.mc-adminator .mc-estimate-workspace.is-document-expanded { grid-template-columns: minmax(0, 1fr); }
+.mc-adminator .mc-estimate-workspace.is-document-expanded .mc-estimate-inspector { display: none; }
+.mc-adminator .mc-estimate-workspace.is-document-expanded .mc-estimate-document-stage { grid-column: 1; }
 
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
     .mc-adminator .mc-estimate-workspace { grid-template-columns: minmax(0, 1fr); }
     .mc-adminator .mc-estimate-document-stage { grid-row: 2; border-top: 1px solid var(--border); border-left: 0; }
     .mc-adminator .mc-estimate-document-stage .mc-invoice-paper { width: min(100%, 850px); }
+    .mc-adminator .mc-estimate-workspace.is-document-expanded .mc-estimate-document-stage { grid-row: 1; }
 }
 @media (max-width: 600px) {
     .mc-adminator .mc-estimate-summary { padding: 15px; }
-    .mc-adminator .mc-estimate-actions { padding-right: 15px; padding-left: 15px; }
-    .mc-adminator .mc-estimate-readonly-note { padding-right: 15px; padding-left: 15px; }
+    .mc-adminator .mc-estimate-toolbar-navigation { align-items: center; }
     .mc-adminator .mc-estimate-tabs a { min-height: 44px; padding-right: 11px; padding-left: 11px; }
+    .mc-adminator .mc-estimate-actionbar { align-items: flex-start; flex-direction: column; gap: 12px; padding: 12px; }
+    .mc-adminator .mc-estimate-actionbar .mc-invoice-actions { width: 100%; justify-content: flex-start; }
+    .mc-adminator .mc-estimate-actionbar .mc-invoice-payment { flex: 1 1 180px; }
     .mc-adminator .mc-estimate-related { padding: 15px; }
     .mc-adminator .mc-estimate-document-stage { padding: 12px; }
     .mc-adminator .mc-estimate-document-stage .mc-invoice-paper-toolbar { align-items: flex-start; flex-direction: column; gap: 4px; padding: 10px 12px; }
@@ -998,5 +1019,5 @@
     .mc-adminator .mc-estimate-document-stage .mc-invoice-items { min-width: 420px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .mc-adminator .mc-estimate-tabs a { scroll-behavior: auto; }
+    .mc-adminator .mc-estimate-tabs { scroll-behavior: auto; }
 }

@@ -8,6 +8,8 @@
         @case('pdf')<path d="M6 3h9l4 4v14H6zM15 3v5h4M9 13h7M9 17h4" />@break
         @case('print')<path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM17 11h.01" />@break
         @case('mail')<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />@break
+        @case('eye')<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" />@break
+        @case('maximize')<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />@break
         @case('back')<path d="m10 5-7 7 7 7M3 12h18" />@break
         @case('menu')<path d="M4 7h16M4 12h16M4 17h16" />@break
         @case('search')<circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" />@break
