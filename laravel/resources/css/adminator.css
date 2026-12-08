@@ -282,7 +282,13 @@
 .mc-adminator .mc-invoice-note-actions details[open] { width: min(420px, 100%); }
 .mc-adminator .mc-invoice-note-actions .mc-invoice-note-form { padding-top: 8px; }
 .mc-adminator .mc-invoice-note-delete { border: 0; background: none; color: var(--danger); cursor: pointer; }
-.mc-adminator [data-invoice-panel][hidden] { display: none!important; }
+.mc-adminator [data-invoice-panel][hidden],
+.mc-adminator [data-estimate-panel][hidden] { display: none!important; }
+.mc-adminator .mc-invoice-document-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.mc-adminator .mc-invoice-document-meta > div { min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; }
+.mc-adminator .mc-invoice-document-meta dt { color: var(--t-muted); font-size: var(--mc-text-caption); }
+.mc-adminator .mc-invoice-document-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+.mc-adminator .mc-invoice-addresses address span { white-space: pre-line; }
 
 
 .mc-adminator .mc-dashboard .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }

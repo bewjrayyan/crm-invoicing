@@ -45,6 +45,15 @@
             <p><strong>Estimate Date:</strong> {{ $estimate->date?->format('d-m-Y') ?: '—' }}</p>
             @if ($estimate->expirydate)<p><strong>Expiry Date:</strong> {{ $estimate->expirydate->format('d-m-Y') }}</p>@endif
             @if ($estimate->reference_no)<p><strong>Reference:</strong> {{ $estimate->reference_no }}</p>@endif
+            @foreach ([$estimate->billing_street, trim(implode(' ', array_filter([$estimate->billing_city, $estimate->billing_state, $estimate->billing_zip]))), $estimate->billing_country] as $line)
+                @if (filled($line))<p>{{ $presentation->plainText($line) }}</p>@endif
+            @endforeach
+            @if ((int) $estimate->include_shipping === 1 && (int) $estimate->show_shipping_on_estimate === 1)
+                <p><strong>Ship to</strong></p>
+                @foreach ([$estimate->shipping_street, trim(implode(' ', array_filter([$estimate->shipping_city, $estimate->shipping_state, $estimate->shipping_zip]))), $estimate->shipping_country] as $line)
+                    @if (filled($line))<p>{{ $presentation->plainText($line) }}</p>@endif
+                @endforeach
+            @endif
         </td>
     </tr></table>
     <table class="items">
@@ -62,7 +71,9 @@
     </table>
     <table class="totals">
         <tr><td>Sub Total</td><td>{{ $presentation->money($currency, (string) $estimate->subtotal, $removeZeroDecimals) }}</td></tr>
+        @if ($estimate->discount_total !== null && (float) $estimate->discount_total !== 0.0)<tr><td>Discount</td><td>-{{ $presentation->money($currency, (string) $estimate->discount_total, $removeZeroDecimals) }}</td></tr>@endif
         @if ((float) $estimate->total_tax !== 0.0)<tr><td>Tax</td><td>{{ $presentation->money($currency, (string) $estimate->total_tax, $removeZeroDecimals) }}</td></tr>@endif
+        @if ($estimate->adjustment !== null && (float) $estimate->adjustment !== 0.0)<tr><td>Adjustment</td><td>{{ $presentation->money($currency, (string) $estimate->adjustment, $removeZeroDecimals) }}</td></tr>@endif
         <tr class="total"><td>Total</td><td>{{ $presentation->money($currency, (string) $estimate->total, $removeZeroDecimals) }}</td></tr>
     </table>
     @if ($estimate->clientnote)<div class="block"><h2>Note</h2><p>{{ $presentation->plainText($estimate->clientnote) }}</p></div>@endif

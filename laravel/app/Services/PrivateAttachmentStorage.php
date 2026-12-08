@@ -9,7 +9,7 @@ use RuntimeException;
 
 final class PrivateAttachmentStorage
 {
-    private const TYPES = ['leads', 'contracts', 'tickets', 'projects', 'invoices', 'expenses', 'estimate_request'];
+    private const TYPES = ['leads', 'contracts', 'tickets', 'projects', 'invoices', 'estimates', 'expenses', 'estimate_request'];
 
     public function path(string $type, int $recordId, object $attachment): ?string
     {

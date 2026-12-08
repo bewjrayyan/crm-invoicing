@@ -513,6 +513,9 @@ Route::controller(EstimateDirectoryController::class)
     ->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::get('/list_estimates/{estimate}', 'show')->name('show');
+        Route::get('/pdf/{estimate}', 'pdf')->name('pdf');
+        Route::get('/attachments/{estimate}/{attachment}', 'downloadAttachment')
+            ->whereNumber('attachment')->name('attachments.download');
     });
 
 Route::controller(CreditNoteDirectoryController::class)

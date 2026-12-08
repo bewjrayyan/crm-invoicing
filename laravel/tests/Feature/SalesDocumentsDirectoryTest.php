@@ -9,6 +9,7 @@ use App\Models\Staff;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 final class SalesDocumentsDirectoryTest extends TestCase
@@ -41,6 +42,10 @@ final class SalesDocumentsDirectoryTest extends TestCase
             $table->string('company');
             $table->unsignedInteger('leadid')->nullable();
         });
+        Schema::connection('legacy')->create('countries', function (Blueprint $table): void {
+            $table->increments('country_id');
+            $table->string('short_name');
+        });
         Schema::connection('legacy')->create('currencies', function (Blueprint $table): void {
             $table->increments('id');
             $table->string('name');
@@ -68,9 +73,28 @@ final class SalesDocumentsDirectoryTest extends TestCase
             $table->decimal('subtotal', 11, 2);
             $table->decimal('total_tax', 11, 2)->default(0);
             $table->decimal('total', 11, 2);
+            $table->decimal('discount_total', 11, 2)->nullable();
+            $table->decimal('adjustment', 11, 2)->nullable();
             $table->string('deleted_customer_name')->nullable();
             $table->text('clientnote')->nullable();
             $table->text('terms')->nullable();
+            $table->text('billing_street')->nullable();
+            $table->string('billing_city')->nullable();
+            $table->string('billing_state')->nullable();
+            $table->string('billing_zip')->nullable();
+            $table->string('billing_country')->nullable();
+            $table->text('shipping_street')->nullable();
+            $table->string('shipping_city')->nullable();
+            $table->string('shipping_state')->nullable();
+            $table->string('shipping_zip')->nullable();
+            $table->string('shipping_country')->nullable();
+            $table->boolean('include_shipping')->default(false);
+            $table->boolean('show_shipping_on_estimate')->default(false);
+            $table->string('acceptance_firstname')->nullable();
+            $table->string('acceptance_lastname')->nullable();
+            $table->string('acceptance_email')->nullable();
+            $table->dateTime('acceptance_date')->nullable();
+            $table->string('acceptance_ip')->nullable();
         });
         Schema::connection('legacy')->create('proposals', function (Blueprint $table): void {
             $table->increments('id');
@@ -116,6 +140,7 @@ final class SalesDocumentsDirectoryTest extends TestCase
             ['name' => 'allow_staff_view_proposals_assigned', 'value' => '0'],
         ]);
         DB::connection('legacy')->table('clients')->insert(['userid' => 1, 'company' => 'Acme']);
+        DB::connection('legacy')->table('countries')->insert(['country_id' => 133, 'short_name' => 'Malaysia']);
         DB::connection('legacy')->table('currencies')->insert([
             'id' => 1, 'name' => 'MYR', 'symbol' => 'RM', 'isdefault' => true,
             'decimal_separator' => '.', 'thousand_separator' => ',', 'placement' => 'before',
@@ -136,6 +161,8 @@ final class SalesDocumentsDirectoryTest extends TestCase
         $this->get('/admin/estimates')->assertOk()->assertSee('EST-0011')->assertDontSee('EST-0012')->assertDontSee('EST-0013');
         $this->get('/admin/estimates/list_estimates/'.$own)->assertOk()->assertSee('RM100.25');
         $this->get('/admin/estimates/list_estimates/'.$assigned)->assertForbidden();
+        $this->get('/admin/estimates/pdf/'.$assigned)->assertForbidden();
+        $this->get('/admin/estimates/attachments/'.$assigned.'/999')->assertForbidden();
 
         DB::connection('legacy')->table('options')->where('name', 'allow_staff_view_estimates_assigned')->update(['value' => '1']);
         $this->get('/admin/estimates?status=2')->assertOk()->assertSee('EST-0012');
@@ -373,6 +400,164 @@ final class SalesDocumentsDirectoryTest extends TestCase
             ->assertSee('SST');
         $this->get('/admin/proposals/list_proposals/'.$proposal)->assertOk()->assertSee('Proposal item')->assertSee('VAT');
         $this->get('/admin/proposals?status=1')->assertOk()->assertSee('Global proposal');
+    }
+
+    public function test_estimate_detail_renders_scoped_read_only_workspace_pdf_and_private_attachments(): void
+    {
+        Storage::fake('local');
+        $staff = $this->staff();
+        $this->permission($staff, 'estimates', 'view');
+        $estimate = $this->estimate(25, $staff->getKey());
+        $otherEstimate = $this->estimate(26, $staff->getKey());
+        DB::connection('legacy')->table('estimates')->where('id', $estimate)->update([
+            'status' => 4,
+            'discount_total' => '10.00',
+            'adjustment' => '2.00',
+            'billing_street' => '12 Main St<br />Suite 3',
+            'billing_city' => 'Kuala Lumpur',
+            'billing_country' => '133',
+            'include_shipping' => true,
+            'show_shipping_on_estimate' => true,
+            'shipping_street' => 'Warehouse Road',
+            'shipping_country' => '133',
+            'acceptance_firstname' => 'Aminah',
+            'acceptance_lastname' => 'Rahman',
+            'acceptance_email' => 'aminah@example.test',
+            'acceptance_date' => '2026-02-02 10:00:00',
+            'acceptance_ip' => '192.0.2.10',
+            'clientnote' => 'Please confirm<br />the listed items.',
+            'terms' => 'Valid for 30 days.',
+        ]);
+        $item = DB::connection('legacy')->table('itemable')->insertGetId([
+            'rel_id' => $estimate, 'rel_type' => 'estimate', 'description' => 'Consulting',
+            'long_description' => '<p>First line</p><p>Second line<br />extra</p>',
+            'qty' => '2.00', 'rate' => '100.25', 'item_order' => 1,
+        ]);
+        DB::connection('legacy')->table('item_tax')->insert([
+            'itemid' => $item, 'rel_type' => 'estimate', 'taxname' => 'SST', 'taxrate' => '6.00',
+        ]);
+
+        Schema::connection('legacy')->create('sales_activity', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->text('description');
+            $table->string('full_name');
+            $table->dateTime('date');
+            $table->unsignedInteger('rel_id');
+            $table->string('rel_type');
+        });
+        Schema::connection('legacy')->create('tasks', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->unsignedInteger('status');
+            $table->date('duedate')->nullable();
+            $table->dateTime('dateadded')->nullable();
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->unsignedInteger('addedfrom');
+            $table->boolean('is_added_from_contact')->default(false);
+            $table->boolean('is_public')->default(false);
+        });
+        Schema::connection('legacy')->create('reminders', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->unsignedInteger('staff');
+            $table->unsignedInteger('creator');
+            $table->text('description');
+            $table->dateTime('date');
+            $table->boolean('isnotified')->default(false);
+        });
+        Schema::connection('legacy')->create('notes', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->text('description');
+            $table->dateTime('dateadded');
+            $table->unsignedInteger('addedfrom');
+        });
+        Schema::connection('legacy')->create('tracked_mails', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->string('subject');
+            $table->string('email');
+            $table->dateTime('date');
+        });
+        Schema::connection('legacy')->create('views_tracking', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->dateTime('date');
+            $table->string('view_ip');
+        });
+        Schema::connection('legacy')->create('files', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('rel_type');
+            $table->unsignedInteger('rel_id');
+            $table->string('file_name');
+            $table->boolean('external')->default(false);
+            $table->dateTime('dateadded')->nullable();
+            $table->boolean('visible_to_customer')->default(false);
+            $table->unsignedInteger('staffid')->default(0);
+        });
+        DB::connection('legacy')->table('sales_activity')->insert([
+            'description' => 'invoice_activity_estimate_activity_added_item', 'full_name' => 'Sales Rep',
+            'date' => '2026-02-01 09:00:00', 'rel_id' => $estimate, 'rel_type' => 'estimate',
+        ]);
+        DB::connection('legacy')->table('tasks')->insert([
+            ['name' => 'Prepare estimate', 'status' => 4, 'duedate' => '2026-02-05', 'dateadded' => '2026-02-01 08:00:00', 'rel_type' => 'estimate', 'rel_id' => $estimate, 'addedfrom' => $staff->getKey(), 'is_added_from_contact' => false, 'is_public' => false],
+            ['name' => 'Private unrelated task', 'status' => 4, 'duedate' => null, 'dateadded' => null, 'rel_type' => 'estimate', 'rel_id' => $estimate, 'addedfrom' => $staff->getKey() + 1, 'is_added_from_contact' => false, 'is_public' => false],
+            ['name' => 'Other estimate task', 'status' => 4, 'duedate' => null, 'dateadded' => null, 'rel_type' => 'estimate', 'rel_id' => $otherEstimate, 'addedfrom' => $staff->getKey(), 'is_added_from_contact' => false, 'is_public' => false],
+        ]);
+        DB::connection('legacy')->table('reminders')->insert([
+            ['rel_type' => 'estimate', 'rel_id' => $estimate, 'staff' => $staff->getKey(), 'creator' => 0, 'description' => 'Call customer', 'date' => '2026-02-03 09:00:00', 'isnotified' => false],
+            ['rel_type' => 'estimate', 'rel_id' => $estimate, 'staff' => $staff->getKey() + 1, 'creator' => $staff->getKey() + 1, 'description' => 'Private reminder', 'date' => '2026-02-03 09:00:00', 'isnotified' => false],
+        ]);
+        DB::connection('legacy')->table('notes')->insert([
+            ['rel_type' => 'estimate', 'rel_id' => $estimate, 'description' => 'Estimate note', 'dateadded' => '2026-02-01 09:00:00', 'addedfrom' => $staff->getKey()],
+            ['rel_type' => 'estimate', 'rel_id' => $otherEstimate, 'description' => 'Other estimate note', 'dateadded' => '2026-02-01 09:00:00', 'addedfrom' => $staff->getKey()],
+        ]);
+        DB::connection('legacy')->table('tracked_mails')->insert([
+            'rel_type' => 'estimate', 'rel_id' => $estimate, 'subject' => 'Estimate sent',
+            'email' => 'client@example.test', 'date' => '2026-02-01 09:00:00',
+        ]);
+        DB::connection('legacy')->table('views_tracking')->insert([
+            'rel_type' => 'estimate', 'rel_id' => $estimate, 'date' => '2026-02-01 10:00:00', 'view_ip' => '192.0.2.11',
+        ]);
+        $attachment = DB::connection('legacy')->table('files')->insertGetId([
+            'rel_type' => 'estimate', 'rel_id' => $estimate, 'file_name' => 'estimate.pdf',
+            'dateadded' => '2026-02-01 10:00:00', 'staffid' => $staff->getKey(),
+        ]);
+        Storage::disk('local')->put('attachments/estimates/'.$estimate.'/estimate.pdf', 'private estimate file');
+
+        $response = $this->actingAs($staff, 'staff')->get('/admin/estimates/list_estimates/'.$estimate);
+        $response->assertOk()
+            ->assertSee('data-estimate-tabs', false)
+            ->assertSee('ESTIMATE')
+            ->assertSee('First line')
+            ->assertSee('Second line')
+            ->assertSee('extra')
+            ->assertDontSee('&lt;br /&gt;', false)
+            ->assertSee('Kuala Lumpur')
+            ->assertSee('Malaysia')
+            ->assertSee('Warehouse Road')
+            ->assertSee('Estimate note')
+            ->assertDontSee('Other estimate note')
+            ->assertSee('Call customer')
+            ->assertDontSee('Private reminder')
+            ->assertSee('Prepare estimate')
+            ->assertDontSee('Private unrelated task')
+            ->assertSee('Estimate sent')
+            ->assertSee('Added item')
+            ->assertSee('192.0.2.11')
+            ->assertSee('Aminah Rahman')
+            ->assertSee(route('staff.estimates.attachments.download', ['estimate' => $estimate, 'attachment' => $attachment]), false);
+
+        $pdf = $this->get('/admin/estimates/pdf/'.$estimate)->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+        $this->get('/admin/estimates/attachments/'.$estimate.'/'.$attachment)
+            ->assertDownload('estimate.pdf')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/admin/estimates/attachments/'.$estimate.'/9999')->assertNotFound();
     }
 
     public function test_assigned_only_access_is_limited_to_assigned_records(): void

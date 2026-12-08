@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-#[Signature('migration:import-private-attachments {--apply : Copy verified files into Laravel private storage} {--type= : Restrict to leads, contracts, tickets, projects, invoices, or expenses}')]
+#[Signature('migration:import-private-attachments {--apply : Copy verified files into Laravel private storage} {--type= : Restrict to leads, contracts, tickets, projects, invoices, estimates, or expenses}')]
 #[Description('Copy attachment binaries from this clone into Laravel private storage; dry-run by default')]
 class ImportPrivateAttachments extends Command
 {
-    private const TYPES = ['leads', 'contracts', 'tickets', 'projects', 'invoices', 'expenses'];
+    private const TYPES = ['leads', 'contracts', 'tickets', 'projects', 'invoices', 'estimates', 'expenses'];
 
     public function handle(): int
     {

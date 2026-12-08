@@ -102,10 +102,12 @@ document.querySelectorAll('button[data-confirm]').forEach((button) => {
     });
 });
 
-const invoiceTabs = document.querySelector('[data-invoice-tabs]');
-if (invoiceTabs instanceof HTMLElement) {
-    const links = [...invoiceTabs.querySelectorAll('a[href^="#invoice-"]')];
-    const panels = [...document.querySelectorAll('[data-invoice-panel]')];
+document.querySelectorAll('[data-invoice-tabs], [data-estimate-tabs]').forEach((invoiceTabs) => {
+    const isEstimate = invoiceTabs.hasAttribute('data-estimate-tabs');
+    const prefix = isEstimate ? '#estimate-' : '#invoice-';
+    const panelAttribute = isEstimate ? 'data-estimate-panel' : 'data-invoice-panel';
+    const links = [...invoiceTabs.querySelectorAll(`a[href^="${prefix}"]`)];
+    const panels = [...document.querySelectorAll(`[${panelAttribute}]`)];
     const more = invoiceTabs.querySelector('.mc-invoice-tab-more');
     const activateInvoiceTab = (hash) => {
         const selected = links.find((link) => link.hash === hash) ?? links[0];
@@ -123,7 +125,7 @@ if (invoiceTabs instanceof HTMLElement) {
         return document.querySelector(selected.hash);
     };
     invoiceTabs.addEventListener('click', (event) => {
-        const link = event.target.closest('a[href^="#invoice-"]');
+        const link = event.target.closest(`a[href^="${prefix}"]`);
         if (!link) return;
         event.preventDefault();
         history.replaceState(null, '', link.hash);
@@ -133,7 +135,7 @@ if (invoiceTabs instanceof HTMLElement) {
     });
     window.addEventListener('hashchange', () => activateInvoiceTab(window.location.hash));
     activateInvoiceTab(window.location.hash);
-}
+});
 
 document.querySelectorAll('.mc-invoice-action-menu').forEach((menu) => {
     document.addEventListener('click', (event) => {

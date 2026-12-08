@@ -67,6 +67,45 @@ final class SalesDocumentPresentation
         return trim(html_entity_decode(strip_tags($lineBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
+    /**
+     * @return list<string>
+     */
+    public function addressLines(?string $street, ?string $city, ?string $state, ?string $zip, ?string $country): array
+    {
+        $street = $this->plainText($street);
+        $known = strtolower($street);
+        $location = [];
+        foreach ([$city, $state, $zip] as $part) {
+            $part = $this->plainText($part);
+            if ($part === '' || ($known !== '' && str_contains($known, strtolower($part)))) {
+                continue;
+            }
+            $location[] = $part;
+            $known .= ' '.strtolower($part);
+        }
+
+        $country = $this->plainText($country);
+        if ($country !== '' && $known !== '' && str_contains($known, strtolower($country))) {
+            $country = '';
+        }
+
+        return array_values(array_filter([$street, implode(' ', $location), $country], fn (string $line): bool => $line !== ''));
+    }
+
+    public function estimateActivityLabel(string $description): string
+    {
+        if (in_array($description, ['estimate_activity_created', 'invoice_activity_estimate_activity_created'], true)) {
+            return 'Created the estimate';
+        }
+        if (in_array($description, ['estimate_activity_sent_to_client', 'invoice_activity_estimate_activity_sent_to_client'], true)) {
+            return 'Sent estimate to customer';
+        }
+
+        $label = preg_replace('/^(?:invoice_activity_estimate_activity_|estimate_activity_)/', '', $description) ?? $description;
+
+        return ucfirst(str_replace('_', ' ', $label));
+    }
+
     public function creditNoteStatus(?int $status): string
     {
         return [1 => 'Open', 2 => 'Closed', 3 => 'Void'][$status] ?? 'Unknown';
