@@ -533,6 +533,11 @@ final class SalesDocumentsDirectoryTest extends TestCase
         $response = $this->actingAs($staff, 'staff')->get('/admin/estimates/list_estimates/'.$estimate);
         $response->assertOk()
             ->assertSee('data-estimate-tabs', false)
+            ->assertSee('class="mc-estimate-workspace"', false)
+            ->assertSee('class="mc-estimate-document-stage"', false)
+            ->assertSee('id="estimate-preview" class="mc-invoice-paper"', false)
+            ->assertSee('aria-controls="estimate-details"', false)
+            ->assertSee('id="estimate-activity" class="mc-estimate-related" data-estimate-panel hidden', false)
             ->assertSee('ESTIMATE')
             ->assertSee('First line')
             ->assertSee('Second line')

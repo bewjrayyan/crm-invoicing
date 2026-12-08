@@ -94,7 +94,7 @@ const bindLocalTabs = (tabList) => {
     activateTab(window.location.hash);
 };
 
-document.querySelectorAll('[data-customer-profile-tabs], [data-customer-overview-tabs]').forEach(bindLocalTabs);
+document.querySelectorAll('[data-customer-profile-tabs], [data-customer-overview-tabs], [data-estimate-tabs]').forEach(bindLocalTabs);
 
 document.querySelectorAll('button[data-confirm]').forEach((button) => {
     button.addEventListener('click', (event) => {
@@ -102,10 +102,9 @@ document.querySelectorAll('button[data-confirm]').forEach((button) => {
     });
 });
 
-document.querySelectorAll('[data-invoice-tabs], [data-estimate-tabs]').forEach((invoiceTabs) => {
-    const isEstimate = invoiceTabs.hasAttribute('data-estimate-tabs');
-    const prefix = isEstimate ? '#estimate-' : '#invoice-';
-    const panelAttribute = isEstimate ? 'data-estimate-panel' : 'data-invoice-panel';
+document.querySelectorAll('[data-invoice-tabs]').forEach((invoiceTabs) => {
+    const prefix = '#invoice-';
+    const panelAttribute = 'data-invoice-panel';
     const links = [...invoiceTabs.querySelectorAll(`a[href^="${prefix}"]`)];
     const panels = [...document.querySelectorAll(`[${panelAttribute}]`)];
     const more = invoiceTabs.querySelector('.mc-invoice-tab-more');
